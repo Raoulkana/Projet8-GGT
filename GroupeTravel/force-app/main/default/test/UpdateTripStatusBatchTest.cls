@@ -1,177 +1,337 @@
-@isTest
-public class UpdateTripStatusBatchTest {
+@IsTest
+private class UpdateTripStatusBatchTest {
 
-    /*
-     * =========================
-     * TEST DATA
-     * =========================
-     */
-    private static List<Trip__c> createTrips() {
+    // Création d'un voyage pour les tests
+    private static Trip__c createTrip(
+        String name,
+        Date startDate,
+        Date endDate,
+        String status
+    ) {
+        Trip__c trip = new Trip__c();
+
+        trip.Name = name;
+        trip.StartDate__c = startDate;
+        trip.EndDate__c = endDate;
+        trip.Status__c = status;
+        trip.Destination__c = 'France';
+        trip.NumberOfParticipant__c = 10;
+
+        return trip;
+    }
+
+
+    // TEST 1 : Voyage à venir
+    @IsTest
+    static void testUpcomingTrip() {
+
+        Trip__c trip = createTrip(
+            'Voyage Futur',
+            Date.today().addDays(10),
+            Date.today().addDays(20),
+            'En cours'
+        );
+
+        insert trip;
+
+        Test.startTest();
+
+        UpdateTripStatusBatch batch = new UpdateTripStatusBatch();
+
+        Database.executeBatch(batch, 200);
+
+        Test.stopTest();
+
+        Trip__c result = [
+            SELECT Status__c
+            FROM Trip__c
+            WHERE Id = :trip.Id
+        ];
+
+        System.assertEquals(
+            'A venir',
+            result.Status__c,
+            'Un voyage dont la date de début est future doit être A venir.'
+        );
+    }
+
+
+    // TEST 2 : Voyage en cours
+    @IsTest
+    static void testInProgressTrip() {
+
+        Trip__c trip = createTrip(
+            'Voyage Actuel',
+            Date.today().addDays(-2),
+            Date.today().addDays(5),
+            'A venir'
+        );
+
+        insert trip;
+
+        Test.startTest();
+
+        Database.executeBatch(
+            new UpdateTripStatusBatch(),
+            200
+        );
+
+        Test.stopTest();
+
+        Trip__c result = [
+            SELECT Status__c
+            FROM Trip__c
+            WHERE Id = :trip.Id
+        ];
+
+        System.assertEquals(
+            'En cours',
+            result.Status__c,
+            'Un voyage dont la date actuelle est comprise entre début et fin doit être En cours.'
+        );
+    }
+
+
+    // TEST 3 : Voyage terminé
+    @IsTest
+    static void testCompletedTrip() {
+
+        Trip__c trip = createTrip(
+            'Voyage Terminé',
+            Date.today().addDays(-20),
+            Date.today().addDays(-5),
+            'En cours'
+        );
+
+        insert trip;
+
+        Test.startTest();
+
+        Database.executeBatch(
+            new UpdateTripStatusBatch(),
+            200
+        );
+
+        Test.stopTest();
+
+        Trip__c result = [
+            SELECT Status__c
+            FROM Trip__c
+            WHERE Id = :trip.Id
+        ];
+
+        System.assertEquals(
+            'Terminé',
+            result.Status__c,
+            'Un voyage dont la date de fin est passée doit être Terminé.'
+        );
+    }
+
+
+    // TEST 4 : Un voyage annulé ne doit jamais être modifié
+    @IsTest
+    static void testCancelledTrip() {
+
+        Trip__c trip = createTrip(
+            'Voyage Annulé',
+            Date.today().addDays(-10),
+            Date.today().addDays(-5),
+            'Annulé'
+        );
+
+        insert trip;
+
+        Test.startTest();
+
+        Database.executeBatch(
+            new UpdateTripStatusBatch(),
+            200
+        );
+
+        Test.stopTest();
+
+        Trip__c result = [
+            SELECT Status__c
+            FROM Trip__c
+            WHERE Id = :trip.Id
+        ];
+
+        System.assertEquals(
+            'Annulé',
+            result.Status__c,
+            'Un voyage annulé doit conserver son statut Annulé.'
+        );
+    }
+
+
+    // TEST 5 : Un voyage sans changement de statut
+    @IsTest
+    static void testNoStatusChange() {
+
+        Trip__c trip = createTrip(
+            'Voyage Stable',
+            Date.today().addDays(10),
+            Date.today().addDays(20),
+            'A venir'
+        );
+
+        insert trip;
+
+        Test.startTest();
+
+        Database.executeBatch(
+            new UpdateTripStatusBatch(),
+            200
+        );
+
+        Test.stopTest();
+
+        Trip__c result = [
+            SELECT Status__c
+            FROM Trip__c
+            WHERE Id = :trip.Id
+        ];
+
+        System.assertEquals(
+            'A venir',
+            result.Status__c,
+            'Le statut doit rester A venir si aucune modification est nécessaire.'
+        );
+    }
+
+
+    // TEST 6 : Plusieurs voyages traités simultanément
+    @IsTest
+    static void testMultipleTrips() {
 
         List<Trip__c> trips = new List<Trip__c>();
 
-        /*
-         * Voyage à venir
-         */
-        trips.add(new Trip__c(
-            Name = 'Upcoming Trip',
-            StartDate__c = Date.today().addDays(5),
-            EndDate__c = Date.today().addDays(10),
-            NumberOfParticipant__c = 10,
-            Status__c = 'A venir'
+        trips.add(createTrip(
+            'Voyage Futur Multiple',
+            Date.today().addDays(15),
+            Date.today().addDays(25),
+            'En cours'
         ));
 
-        /*
-         * Voyage en cours
-         */
-        trips.add(new Trip__c(
-            Name = 'In Progress Trip',
-            StartDate__c = Date.today().addDays(-2),
-            EndDate__c = Date.today().addDays(2),
-            NumberOfParticipant__c = 15,
-            Status__c = 'A venir'
+        trips.add(createTrip(
+            'Voyage Actuel Multiple',
+            Date.today().addDays(-2),
+            Date.today().addDays(5),
+            'A venir'
         ));
 
-        /*
-         * Voyage terminé
-         */
-        trips.add(new Trip__c(
-            Name = 'Completed Trip',
-            StartDate__c = Date.today().addDays(-10),
-            EndDate__c = Date.today().addDays(-5),
-            NumberOfParticipant__c = 20,
-            Status__c = 'A venir'
+        trips.add(createTrip(
+            'Voyage Passé Multiple',
+            Date.today().addDays(-20),
+            Date.today().addDays(-10),
+            'En cours'
+        ));
+
+        trips.add(createTrip(
+            'Voyage Annulé Multiple',
+            Date.today().addDays(-10),
+            Date.today().addDays(-5),
+            'Annulé'
         ));
 
         insert trips;
 
-        return trips;
-    }
-
-    /*
-     * =========================
-     * TEST BATCH
-     * =========================
-     */
-    @isTest
-    static void testUpdateTripStatusBatch() {
-
-        List<Trip__c> trips = createTrips();
-
         Test.startTest();
 
-        UpdateTripStatusBatch batch =
-            new UpdateTripStatusBatch();
+        UpdateTripStatusBatch batch = new UpdateTripStatusBatch();
 
         Database.executeBatch(batch, 200);
 
         Test.stopTest();
 
-        /*
-         * Récupération des données mises à jour
-         */
-        Map<String, Trip__c> tripMap =
-            new Map<String, Trip__c>();
+        Map<String, Trip__c> results = new Map<String, Trip__c>();
 
         for (Trip__c trip : [
-
-            SELECT Id,
-                   Name,
-                   Status__c
+            SELECT Name, Status__c
             FROM Trip__c
+            WHERE Id IN :trips
         ]) {
-
-            tripMap.put(trip.Name, trip);
+            results.put(trip.Name, trip);
         }
 
-        /*
-         * Vérifications
-         */
         System.assertEquals(
             'A venir',
-            tripMap.get('Upcoming Trip').Status__c
+            results.get('Voyage Futur Multiple').Status__c
         );
 
         System.assertEquals(
             'En cours',
-            tripMap.get('In Progress Trip').Status__c
+            results.get('Voyage Actuel Multiple').Status__c
         );
 
         System.assertEquals(
             'Terminé',
-            tripMap.get('Completed Trip').Status__c
+            results.get('Voyage Passé Multiple').Status__c
+        );
+
+        System.assertEquals(
+            'Annulé',
+            results.get('Voyage Annulé Multiple').Status__c
         );
     }
 
-    /*
-     * =========================
-     * TEST START METHOD
-     * =========================
-     */
-    @isTest
-    static void testStartMethod() {
 
-        createTrips();
+    // TEST 7 : Vérifier les limites exactes des dates
+    @IsTest
+    static void testDateBoundaries() {
 
-        Test.startTest();
+        List<Trip__c> trips = new List<Trip__c>();
 
-        UpdateTripStatusBatch batch =
-            new UpdateTripStatusBatch();
+        // Le voyage commence aujourd'hui.
+        trips.add(createTrip(
+            'Début Aujourd hui',
+            Date.today(),
+            Date.today().addDays(5),
+            'A venir'
+        ));
 
-        Database.QueryLocator ql =
-            batch.start(null);
+        // Le voyage se termine aujourd'hui.
+        trips.add(createTrip(
+            'Fin Aujourd hui',
+            Date.today().addDays(-5),
+            Date.today(),
+            'Terminé'
+        ));
 
-        Test.stopTest();
-
-        System.assertNotEquals(null, ql);
-    }
-
-    /*
-     * =========================
-     * TEST AUCUN VOYAGE
-     * =========================
-     */
-    @isTest
-    static void testBatchWithoutTrips() {
+        insert trips;
 
         Test.startTest();
 
-        UpdateTripStatusBatch batch =
-            new UpdateTripStatusBatch();
-
-        Database.executeBatch(batch, 200);
-
-        Test.stopTest();
-
-        /*
-         * Vérifie simplement qu'aucune exception
-         * n'est levée
-         */
-        System.assert(true);
-    }
-
-    /*
-     * =========================
-     * TEST FINISH METHOD
-     * =========================
-     */
-    @isTest
-    static void testFinishMethod() {
-
-        createTrips();
-
-        Test.startTest();
-
-        UpdateTripStatusBatch batch =
-            new UpdateTripStatusBatch();
-
-        Database.executeBatch(batch, 200);
+        Database.executeBatch(
+            new UpdateTripStatusBatch(),
+            200
+        );
 
         Test.stopTest();
 
-        /*
-         * Vérifie que le batch s'exécute entièrement
-         */
-        System.assert(true);
+        List<Trip__c> results = [
+            SELECT Name, Status__c
+            FROM Trip__c
+            WHERE Id IN :trips
+        ];
+
+        for (Trip__c trip : results) {
+
+            if (trip.Name == 'Début Aujourd hui') {
+                System.assertEquals(
+                    'En cours',
+                    trip.Status__c,
+                    'Un voyage qui commence aujourd hui doit être En cours.'
+                );
+            }
+
+            if (trip.Name == 'Fin Aujourd hui') {
+                System.assertEquals(
+                    'En cours',
+                    trip.Status__c,
+                    'Un voyage qui se termine aujourd hui doit être En cours.'
+                );
+            }
+        }
     }
 }
