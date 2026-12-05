@@ -1,121 +1,112 @@
 public with sharing class AccountManager {
 
-    // Créer un client
+    // =========================
+    // CREATE ACCOUNT
+    // =========================
     public static void createAccount(String name, String phone) {
 
-        System.debug('createAccount with name: ' + name + ' and phone: ' + phone);
+        // Vérification des paramètres
+        validateAccount(name, phone);
 
-        // Vérifier les paramètres d'entrée
-        if (String.isBlank(name)) {
-            System.debug('AccountManager.createAccount: Nom manquant');
-            return;
-        }
-
-        if (String.isBlank(phone)) {
-            System.debug('AccountManager.createAccount: Phone manquant');
-            return;
-        }
-
-        // Créer un nouveau client
+        // Création du compte
         Account newAccount = new Account(
             Name = name,
             Phone = phone
         );
 
-        insert newAccount;
-
-        System.debug('Account created with Id: ' + newAccount.Id);
+        Database.insert(newAccount, AccessLevel.USER_MODE);
     }
 
-    // Mettre à jour un client
-    public static void updateAccount(Id accountId, String name, String phone) {
+    // =========================
+    // UPDATE ACCOUNT
+    // =========================
+    public static void updateAccount(
+        Id accountId,
+        String name,
+        String phone
+    ) {
 
-        System.debug('updateAccount with Id: ' + accountId);
-
-        // Vérifier les paramètres d'entrée
+        // Vérification des paramètres
         if (accountId == null) {
-            System.debug('AccountManager.updateAccount: Id manquant');
-            return;
+            throw new AccountManagerException(
+                'Account ID is required'
+            );
         }
 
-        if (String.isBlank(name)) {
-            System.debug('AccountManager.updateAccount: Nom manquant');
-            return;
-        }
+        validateAccount(name, phone);
 
-        if (String.isBlank(phone)) {
-            System.debug('AccountManager.updateAccount: Phone manquant');
-            return;
-        }
-
-        // Récupérer le compte
+        // Récupération du compte
         Account account = getAccountById(accountId);
-
-        if (account == null) {
-            System.debug('Compte introuvable');
-            return;
-        }
 
         // Mise à jour
         account.Name = name;
         account.Phone = phone;
 
-        update account;
-
-        System.debug('Account updated with Id: ' + account.Id);
+        Database.update(account, AccessLevel.USER_MODE);
     }
 
-    // Supprimer un client
+    // =========================
+    // DELETE ACCOUNT
+    // =========================
     public static void deleteAccount(Id accountId) {
 
-        System.debug('deleteAccount with Id: ' + accountId);
-
-        // Vérifier les paramètres
         if (accountId == null) {
-            System.debug('AccountManager.deleteAccount: Id manquant');
-            return;
+            throw new AccountManagerException(
+                'Account ID is required'
+            );
         }
 
-        // Récupérer le compte
         Account account = getAccountById(accountId);
 
-        if (account == null) {
-            System.debug('Compte introuvable');
-            return;
-        }
-
-        delete account;
-
-        System.debug('Account deleted with Id: ' + accountId);
+        Database.delete(account, AccessLevel.USER_MODE);
     }
 
-    // Récupérer un client par Id
+    // =========================
+    // GET ACCOUNT BY ID
+    // =========================
     public static Account getAccountById(Id accountId) {
 
-        System.debug('getAccountById with Id: ' + accountId);
-
-        // Vérifier l'Id
         if (accountId == null) {
-            System.debug('AccountManager.getAccountById: Id manquant');
-            return null;
+            throw new AccountManagerException(
+                'Account ID is required'
+            );
         }
 
-        // Récupérer le compte
         List<Account> accounts = [
             SELECT Id, Name, Phone
             FROM Account
             WHERE Id = :accountId
+            WITH USER_MODE
             LIMIT 1
         ];
 
-        // Vérifier si trouvé
         if (accounts.isEmpty()) {
-            System.debug('Aucun compte trouvé');
-            return null;
+            throw new AccountManagerException(
+                'Account not found'
+            );
         }
 
-        System.debug('Account retrieved with Id: ' + accountId);
-
         return accounts[0];
+    }
+
+    // =========================
+    // VALIDATION
+    // =========================
+    private static void validateAccount(
+        String name,
+        String phone
+    ) {
+
+        if (String.isBlank(name)) {
+            throw new AccountManagerException(
+                'Account name is required'
+            );
+        }
+
+        if (String.isBlank(phone)) {
+            throw new AccountManagerException(
+                'Account phone is required'
+            );
+        }
     }
 }

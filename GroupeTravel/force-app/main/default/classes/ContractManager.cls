@@ -8,17 +8,25 @@ public with sharing class ContractManager {
         String endDate
     ) {
 
-        validateContractInputs(accountId, contractName, startDate, endDate);
+        if (accountId == null) {
+            throw new IllegalArgumentException('Account ID is required');
+        }
+
+        validateContractName(contractName);
+
+        Integer contractTerm = calculateContractTerm(startDate, endDate);
 
         Contract c = new Contract(
             AccountId = accountId,
             Name = contractName,
             StartDate = Date.valueOf(startDate),
+            ContractTerm = contractTerm,
             Status = 'Draft'
         );
 
-        insert c;
-        return c;
+        Database.insert(c, AccessLevel.USER_MODE);
+
+        return getContractById(c.Id);
     }
 
     @AuraEnabled
@@ -33,15 +41,23 @@ public with sharing class ContractManager {
             throw new IllegalArgumentException('Contract ID is required');
         }
 
-        validateContractInputs('TEMP', contractName, startDate, endDate);
+        validateContractName(contractName);
+
+        Integer contractTerm = calculateContractTerm(startDate, endDate);
 
         Contract c = getContractById(contractId);
 
+        if (c == null) {
+            throw new IllegalArgumentException('Contract not found');
+        }
+
         c.Name = contractName;
         c.StartDate = Date.valueOf(startDate);
+        c.ContractTerm = contractTerm;
 
-        update c;
-        return c;
+        Database.update(c, AccessLevel.USER_MODE);
+
+        return getContractById(c.Id);
     }
 
     @AuraEnabled
@@ -52,7 +68,12 @@ public with sharing class ContractManager {
         }
 
         Contract c = getContractById(contractId);
-        delete c;
+
+        if (c == null) {
+            throw new IllegalArgumentException('Contract not found');
+        }
+
+        Database.delete(c, AccessLevel.USER_MODE);
     }
 
     @AuraEnabled(cacheable=true)
@@ -62,50 +83,49 @@ public with sharing class ContractManager {
             throw new IllegalArgumentException('Contract ID is required');
         }
 
-        List<Contract> cs = [
-            SELECT Id, Name, AccountId, StartDate, Status
+        List<Contract> contracts = [
+            SELECT Id, Name, AccountId, StartDate, EndDate,
+                   ContractTerm, Status
             FROM Contract
             WHERE Id = :contractId
+            WITH USER_MODE
             LIMIT 1
         ];
 
-        // ✅ IMPORTANT FIX
-        if (cs.isEmpty()) {
+        if (contracts.isEmpty()) {
             return null;
         }
 
-        return cs[0];
+        return contracts[0];
     }
 
     @AuraEnabled(cacheable=true)
     public static List<Contract> getContractsById(List<Id> contractIds) {
 
-        // ✅ IMPORTANT FIX
         if (contractIds == null || contractIds.isEmpty()) {
             return new List<Contract>();
         }
 
         return [
-            SELECT Id, Name, AccountId, StartDate, Status
+            SELECT Id, Name, AccountId, StartDate, EndDate,
+                   ContractTerm, Status
             FROM Contract
             WHERE Id IN :contractIds
+            WITH USER_MODE
         ];
     }
 
-    private static void validateContractInputs(
-        Object accountId,
-        String contractName,
-        String startDate,
-        String endDate
-    ) {
-
-        if (accountId == null) {
-            throw new IllegalArgumentException('Account ID is required');
-        }
+    private static void validateContractName(String contractName) {
 
         if (String.isBlank(contractName)) {
             throw new IllegalArgumentException('Contract Name is required');
         }
+    }
+
+    private static Integer calculateContractTerm(
+        String startDate,
+        String endDate
+    ) {
 
         if (String.isBlank(startDate)) {
             throw new IllegalArgumentException('Start Date is required');
@@ -126,7 +146,23 @@ public with sharing class ContractManager {
         }
 
         if (start >= endD) {
-            throw new IllegalArgumentException('Start Date must be before End Date');
+            throw new IllegalArgumentException(
+                'Start Date must be before End Date'
+            );
         }
+
+        Integer months =
+            (endD.year() - start.year()) * 12
+            + (endD.month() - start.month()) + 1;
+
+        Date calculatedEndDate = start.addMonths(months).addDays(-1);
+
+        if (calculatedEndDate != endD) {
+            throw new IllegalArgumentException(
+                'End Date must correspond to a whole number of contract months'
+            );
+        }
+
+        return months;
     }
 }

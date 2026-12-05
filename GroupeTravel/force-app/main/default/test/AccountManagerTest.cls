@@ -1,148 +1,166 @@
-@isTest
-public class AccountManagerTest {
-
-    @isTest
-    static void testCreateAccount() {
-
-        Test.startTest();
-        AccountManager.createAccount('Test Account', '0102030405');
-        Test.stopTest();
-
-        // Vérification
-        Account acc = [
-            SELECT Id, Name, Phone
-            FROM Account
-            WHERE Name = 'Test Account'
-            LIMIT 1
-        ];
-
-        System.assertNotEquals(null, acc);
-        System.assertEquals('Test Account', acc.Name);
-        System.assertEquals('0102030405', acc.Phone);
-    }
-
-    @isTest
-    static void testCreateAccountWithMissingName() {
-
-        Test.startTest();
-        AccountManager.createAccount('', '0102030405');
-        Test.stopTest();
-
-        // Vérification : aucun compte créé
-        Integer countAcc = [
-            SELECT COUNT()
-            FROM Account
-        ];
-
-        System.assertEquals(0, countAcc);
-    }
-
-    @isTest
-    static void testUpdateAccount() {
-
-        // Données de test
-        Account acc = new Account(
-            Name = 'Old Name',
-            Phone = '0000000000'
+@IsTest
+private class AccountManagerTest {
+    @TestSetup
+    static void setupTestData() {
+        Account testAccount = new Account(
+            Name = 'Compte Test',
+            Phone = '0102030405'
         );
-        insert acc;
-
-        Test.startTest();
-        AccountManager.updateAccount(
-            acc.Id,
-            'New Name',
-            '1111111111'
-        );
-        Test.stopTest();
-
-        // Vérification
-        Account updatedAcc = [
-            SELECT Id, Name, Phone
-            FROM Account
-            WHERE Id = :acc.Id
-        ];
-
-        System.assertEquals('New Name', updatedAcc.Name);
-        System.assertEquals('1111111111', updatedAcc.Phone);
+        insert testAccount;
     }
 
-    @isTest
-    static void testUpdateAccountWithInvalidId() {
+// Test de création d'un compte
+@IsTest
+static void testCreateAccount() {
+    Test.startTest();
+    AccountManager.createAccount('Nouveau Compte', '0601020304');
+    Test.stopTest();
 
-        Test.startTest();
-        AccountManager.updateAccount(
-            null,
-            'New Name',
-            '1111111111'
-        );
-        Test.stopTest();
+    Account result = [
+        SELECT Id, Name, Phone
+        FROM Account
+        WHERE Name = 'Nouveau Compte'
+        LIMIT 1
+    ];
 
-        // Aucun assert nécessaire :
-        // on vérifie simplement qu'aucune exception n'est levée
-        System.assert(true);
-    }
+    System.assertEquals('Nouveau Compte', result.Name);
+    System.assertEquals('0601020304', result.Phone);
+}
 
-    @isTest
-    static void testDeleteAccount() {
+// Test de récupération d'un compte par son ID
+@IsTest
+static void testGetAccountById() {
+    Account existingAccount = [
+        SELECT Id FROM Account
+        WHERE Name = 'Compte Test'
+        LIMIT 1
+    ];
 
-        // Données de test
-        Account acc = new Account(
-            Name = 'To Delete',
-            Phone = '2222222222'
-        );
-        insert acc;
+    Test.startTest();
+    Account result = AccountManager.getAccountById(existingAccount.Id);
+    Test.stopTest();
 
-        Test.startTest();
-        AccountManager.deleteAccount(acc.Id);
-        Test.stopTest();
+    System.assertEquals(existingAccount.Id, result.Id);
+    System.assertEquals('Compte Test', result.Name);
+    System.assertEquals('0102030405', result.Phone);
+}
 
-        // Vérification
-        Integer countAcc = [
-            SELECT COUNT()
-            FROM Account
-            WHERE Id = :acc.Id
-        ];
+// Test de modification d'un compte
+@IsTest
+static void testUpdateAccount() {
+    Account existingAccount = [
+        SELECT Id FROM Account
+        WHERE Name = 'Compte Test'
+        LIMIT 1
+    ];
 
-        System.assertEquals(0, countAcc);
-    }
+    Test.startTest();
+    AccountManager.updateAccount(
+        existingAccount.Id,
+        'Compte Modifie',
+        '0708091011'
+    );
+    Test.stopTest();
 
-    @isTest
-    static void testDeleteAccountWithNullId() {
+    Account updatedAccount = [
+        SELECT Name, Phone
+        FROM Account
+        WHERE Id = :existingAccount.Id
+    ];
 
-        Test.startTest();
-        AccountManager.deleteAccount(null);
-        Test.stopTest();
+    System.assertEquals('Compte Modifie', updatedAccount.Name);
+    System.assertEquals('0708091011', updatedAccount.Phone);
+}
 
-        System.assert(true);
-    }
+// Test de suppression d'un compte
+@IsTest
+static void testDeleteAccount() {
+    Account existingAccount = [
+        SELECT Id FROM Account
+        WHERE Name = 'Compte Test'
+        LIMIT 1
+    ];
 
-    @isTest
-    static void testGetAccountById() {
+    Test.startTest();
+    AccountManager.deleteAccount(existingAccount.Id);
+    Test.stopTest();
 
-        // Données de test
-        Account acc = new Account(
-            Name = 'Find Me',
-            Phone = '3333333333'
-        );
-        insert acc;
+    List<Account> deletedAccounts = [
+        SELECT Id
+        FROM Account
+        WHERE Id = :existingAccount.Id
+    ];
 
-        Test.startTest();
-        Account result = AccountManager.getAccountById(acc.Id);
-        Test.stopTest();
+    System.assertEquals(0, deletedAccounts.size());
+}
 
-        // Vérification
-        System.assertNotEquals(null, result);
-        System.assertEquals(acc.Id, result.Id);
-        System.assertEquals('Find Me', result.Name);
-    }
-
-    @isTest
-    static void testGetAccountByIdWithNull() {
-
-        Test.startTest();
-        Account result = AccountManager.getAccountById(null);
-        Test.stopTest();
-
-        System.assertEquals(null, result);
+// Test : création avec un nom vide
+@IsTest
+static void testCreateAccountWithBlankName() {
+    try {
+        AccountManager.createAccount('', '0601020304');
+        System.assert(false, 'Une exception aurait dû être déclenchée.');
+    } catch (AccountManagerException e) {
+        System.assertEquals('Account name is required', e.getMessage());
     }
 }
+
+// Test : création avec un téléphone vide
+@IsTest
+static void testCreateAccountWithBlankPhone() {
+    try {
+        AccountManager.createAccount('Compte Test', '');
+        System.assert(false, 'Une exception aurait dû être déclenchée.');
+    } catch (AccountManagerException e) {
+        System.assertEquals('Account phone is required', e.getMessage());
+    }
+}
+
+// Test : modification avec un ID nul
+@IsTest
+static void testUpdateAccountWithNullId() {
+    try {
+        AccountManager.updateAccount(null, 'Compte Modifie', '0601020304');
+        System.assert(false, 'Une exception aurait dû être déclenchée.');
+    } catch (AccountManagerException e) {
+        System.assertEquals('Account ID is required', e.getMessage());
+    }
+}
+
+// Test : suppression avec un ID nul
+@IsTest
+static void testDeleteAccountWithNullId() {
+    try {
+        AccountManager.deleteAccount(null);
+        System.assert(false, 'Une exception aurait dû être déclenchée.');
+    } catch (AccountManagerException e) {
+        System.assertEquals('Account ID is required', e.getMessage());
+    }
+}
+
+// Test : récupération avec un ID nul
+@IsTest
+static void testGetAccountWithNullId() {
+    try {
+        AccountManager.getAccountById(null);
+        System.assert(false, 'Une exception aurait dû être déclenchée.');
+    } catch (AccountManagerException e) {
+        System.assertEquals('Account ID is required', e.getMessage());
+    }
+}
+
+// Test : récupération d'un compte inexistant
+@IsTest
+static void testGetAccountNotFound() {
+    Account temporaryAccount = new Account(Name = 'Compte Temporaire');
+    insert temporaryAccount;
+    delete temporaryAccount;
+
+    try {
+        AccountManager.getAccountById(temporaryAccount.Id);
+        System.assert(false, 'Une exception aurait dû être déclenchée.');
+    } catch (AccountManagerException e) {
+        System.assertEquals('Account not found', e.getMessage());
+    }
+}
+ }

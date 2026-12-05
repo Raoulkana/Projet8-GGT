@@ -33,7 +33,7 @@ private class TripBatchSchedulerTest {
         System.assertEquals(
             '0 0 2 * * ?',
             scheduledJob.CronExpression,
-            'L\'expression CRON doit correspondre à la planification quotidienne.'
+            'L'expression CRON doit correspondre à la planification quotidienne.'
         );
     }
 
