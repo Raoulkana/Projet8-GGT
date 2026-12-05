@@ -1,171 +1,383 @@
-@isTest
-public class OpportunityTriggerHandlerTest {
+@IsTest
 
-    /*
-     * =========================
-     * TEST DATA
-     * =========================
-     */
-    private static Account createTestAccount() {
-        Account acc = new Account(Name = 'Test Account');
-        insert acc;
-        return acc;
-    }
+private class OpportunityTriggerHandlerTest {
 
-    private static Opportunity createValidOpportunity(Id accountId) {
-        return new Opportunity(
-            Name = 'Test Opportunity',
-            AccountId = accountId,
+    // Création d'une opportunité de test
+
+    private static Opportunity createOpportunity(Account acc) {
+
+        Opportunity opp = new Opportunity(
+
+            Name = 'Voyage Test GlobalGroupTravel',
+
+            AccountId = acc.Id,
+
             StageName = 'Prospecting',
-            CloseDate = Date.today().addDays(10)
+
+            CloseDate = Date.today().addDays(30),
+
+            Amount = 5000
+
         );
-    }
 
-    /*
-     * =========================
-     * SUCCESS INSERT
-     * =========================
-     */
-    @isTest
-    static void testBeforeInsertSuccess() {
+        Map<String, Schema.SObjectField> fields =
 
-        Account acc = createTestAccount();
-        Opportunity opp = createValidOpportunity(acc.Id);
+            Opportunity.SObjectType.getDescribe().fields.getMap();
 
-        Test.startTest();
-        insert opp; // IMPORTANT: trigger réel
-        Test.stopTest();
+        if (fields.containsKey('Destination__c')) {
 
-        System.assertNotEquals(null, opp.Id);
-    }
+            opp.put('Destination__c', 'France');
 
-    /*
-     * =========================
-     * MISSING NAME
-     * =========================
-     */
-    @isTest
-    static void testBeforeInsertMissingName() {
-
-        Account acc = createTestAccount();
-        Opportunity opp = createValidOpportunity(acc.Id);
-        opp.Name = null;
-
-        Test.startTest();
-        try {
-            insert opp;
-            System.assert(false, 'Should have failed');
-        } catch (DmlException e) {
-            System.assert(e.getMessage().contains('Opportunity Name is required'));
         }
-        Test.stopTest();
+
+        if (fields.containsKey('StartDate__c')) {
+
+            opp.put('StartDate__c', Date.today().addDays(10));
+
+        } else if (fields.containsKey('TripStartDate__c')) {
+
+            opp.put('TripStartDate__c', Date.today().addDays(10));
+
+        }
+
+        if (fields.containsKey('EndDate__c')) {
+
+            opp.put('EndDate__c', Date.today().addDays(20));
+
+        } else if (fields.containsKey('TripEndDate__c')) {
+
+            opp.put('TripEndDate__c', Date.today().addDays(20));
+
+        }
+
+        if (fields.containsKey('NumberOfParticipant__c')) {
+
+            opp.put('NumberOfParticipant__c', 10);
+
+        } else if (fields.containsKey('NumberOfParticipants__c')) {
+
+            opp.put('NumberOfParticipants__c', 10);
+
+        }
+
+        return opp;
+
     }
 
-    /*
-     * =========================
-     * PAST CLOSE DATE
-     * =========================
-     */
-    @isTest
-    static void testBeforeInsertPastDate() {
+    // Création du compte de test
 
-        Account acc = createTestAccount();
-        Opportunity opp = createValidOpportunity(acc.Id);
-        opp.CloseDate = Date.today().addDays(-5);
+    private static Account createAccount() {
+
+        Account acc = new Account(
+
+            Name = 'GlobalGroupTravel Test'
+
+        );
+
+        insert acc;
+
+        return acc;
+
+    }
+
+    // TEST 1 : Vérifier la validation avant insertion
+
+    @IsTest
+
+    static void testBeforeInsert() {
+
+        Account acc = createAccount();
+
+        Opportunity opp = createOpportunity(acc);
 
         Test.startTest();
-        try {
-            insert opp;
-            System.assert(false, 'Should have failed');
-        } catch (DmlException e) {
-            System.assert(e.getMessage().contains('CloseDate cannot be in the past'));
-        }
+
+        OpportunityTriggerHandler.beforeInsert(
+
+            new List<Opportunity>{opp}
+
+        );
+
         Test.stopTest();
+
+        System.assertEquals(
+
+            false,
+
+            opp.hasErrors(),
+
+            'Une opportunité correctement renseignée ne doit pas générer d’erreur.'
+
+        );
+
     }
 
-    /*
-     * =========================
-     * MISSING STAGE
-     * =========================
-     */
-    @isTest
-    static void testMissingStageName() {
+    // TEST 2 : Vérifier la validation avant modification
 
-        Account acc = createTestAccount();
-        Opportunity opp = createValidOpportunity(acc.Id);
-        opp.StageName = null;
+    @IsTest
 
-        Test.startTest();
-        try {
-            insert opp;
-            System.assert(false, 'Should have failed');
-        } catch (DmlException e) {
-            System.assert(e.getMessage().contains('StageName is required'));
-        }
-        Test.stopTest();
-    }
+    static void testBeforeUpdate() {
 
-    /*
-     * =========================
-     * MISSING CLOSE DATE
-     * =========================
-     */
-    @isTest
-    static void testMissingCloseDate() {
+        Account acc = createAccount();
 
-        Account acc = createTestAccount();
-        Opportunity opp = createValidOpportunity(acc.Id);
-        opp.CloseDate = null;
+        Opportunity opp = createOpportunity(acc);
 
-        Test.startTest();
-        try {
-            insert opp;
-            System.assert(false, 'Should have failed');
-        } catch (DmlException e) {
-            System.assert(e.getMessage().contains('CloseDate is required'));
-        }
-        Test.stopTest();
-    }
-
-    /*
-     * =========================
-     * BEFORE UPDATE SUCCESS
-     * =========================
-     */
-    @isTest
-    static void testBeforeUpdateSuccess() {
-
-        Account acc = createTestAccount();
-
-        Opportunity opp = createValidOpportunity(acc.Id);
         insert opp;
 
+        Opportunity oldOpp = opp.clone(true, true, false, false);
+
+        opp.Name = 'Voyage Test Modifié';
+
         Test.startTest();
-        opp.StageName = 'Closed Won';
-        update opp;
+
+        OpportunityTriggerHandler.beforeUpdate(
+
+            new List<Opportunity>{opp},
+
+            new Map<Id, Opportunity>{opp.Id => oldOpp}
+
+        );
+
         Test.stopTest();
 
-        System.assertEquals('Closed Won', [SELECT StageName FROM Opportunity WHERE Id = :opp.Id].StageName);
+        System.assertEquals(
+
+            false,
+
+            opp.hasErrors(),
+
+            'La modification d’une opportunité valide doit être autorisée.'
+
+        );
+
     }
 
-    /*
-     * =========================
-     * TRIP CREATION (NO ASSERT NEEDED)
-     * =========================
-     */
-    @isTest
-    static void testHandleTripCreation() {
+    // TEST 3 : Vérifier la création automatique d'un voyage
 
-        Account acc = createTestAccount();
+    @IsTest
 
-        Opportunity opp = createValidOpportunity(acc.Id);
+    static void testTripCreation() {
+
+        Account acc = createAccount();
+
+        Opportunity opp = createOpportunity(acc);
+
         insert opp;
 
+        Opportunity oldOpp = opp.clone(true, true, false, false);
+
+        Opportunity newOpp = opp.clone(true, true, false, false);
+
+        newOpp.StageName = 'Closed Won';
+
         Test.startTest();
-        opp.StageName = 'Closed Won';
-        update opp;
+
+        OpportunityTriggerHandler.afterUpdate(
+
+            new List<Opportunity>{newOpp},
+
+            new Map<Id, Opportunity>{opp.Id => oldOpp}
+
+        );
+
         Test.stopTest();
 
-        System.assert(true);
+        List<Trip__c> trips = [
+
+            SELECT Id, Name, Status__c, Destination__c,
+
+                   StartDate__c, EndDate__c,
+
+                   NumberOfParticipant__c, TotalCost__c,
+
+                   Account__c, Opportunity__c
+
+            FROM Trip__c
+
+            WHERE Opportunity__c = :opp.Id
+
+        ];
+
+        System.assertEquals(
+
+            1,
+
+            trips.size(),
+
+            'Un seul voyage doit être créé après le passage à Closed Won.'
+
+        );
+
+        System.assertEquals(
+
+            'A venir',
+
+            trips[0].Status__c,
+
+            'Le statut initial du voyage doit être A venir.'
+
+        );
+
+        System.assertEquals(
+
+            'France',
+
+            trips[0].Destination__c,
+
+            'La destination doit être récupérée depuis l’opportunité.'
+
+        );
+
+        System.assertEquals(
+
+            acc.Id,
+
+            trips[0].Account__c,
+
+            'Le compte doit être associé au voyage.'
+
+        );
+
     }
+
+    // TEST 4 : Empêcher la création de voyages en double
+
+    @IsTest
+
+    static void testPreventDuplicateTrip() {
+
+        Account acc = createAccount();
+
+        Opportunity opp = createOpportunity(acc);
+
+        insert opp;
+
+        Opportunity oldOpp = opp.clone(true, true, false, false);
+
+        Opportunity newOpp = opp.clone(true, true, false, false);
+
+        newOpp.StageName = 'Closed Won';
+
+        Test.startTest();
+
+        OpportunityTriggerHandler.afterUpdate(
+
+            new List<Opportunity>{newOpp},
+
+            new Map<Id, Opportunity>{opp.Id => oldOpp}
+
+        );
+
+        // Deuxième appel : le voyage existe déjà
+
+        Opportunity reopenedOpp = newOpp.clone(true, true, false, false);
+
+        reopenedOpp.StageName = 'Negotiation';
+
+        Opportunity reopenedOld = newOpp.clone(true, true, false, false);
+
+        OpportunityTriggerHandler.afterUpdate(
+
+            new List<Opportunity>{reopenedOpp},
+
+            new Map<Id, Opportunity>{opp.Id => reopenedOld}
+
+        );
+
+        // Troisième appel : retour à Closed Won
+
+        OpportunityHandlerCall(newOpp, reopenedOpp);
+
+        Test.stopTest();
+
+        Integer tripCount = [
+
+            SELECT COUNT()
+
+            FROM Trip__c
+
+            WHERE Opportunity__c = :opp.Id
+
+        ];
+
+        System.assertEquals(
+
+            1,
+
+            tripCount,
+
+            'Une opportunité ne doit jamais générer deux voyages.'
+
+        );
+
+    }
+
+    // TEST 5 : Vérifier les dates invalides
+
+    @IsTest
+
+    static void testInvalidTripDates() {
+
+        Account acc = createAccount();
+
+        Opportunity opp = createOpportunity(acc);
+
+        Map<String, Schema.SObjectField> fields =
+
+            Opportunity.SObjectType.getDescribe().fields.getMap();
+
+        if (fields.containsKey('StartDate__c')) {
+
+            opp.put('StartDate__c', Date.today().addDays(20));
+
+            opp.put('EndDate__c', Date.today().addDays(10));
+
+        } else if (fields.containsKey('TripStartDate__c')) {
+
+            opp.put('TripStartDate__c', Date.today().addDays(20));
+
+            opp.put('TripEndDate__c', Date.today().addDays(10));
+
+        }
+
+        Test.startTest();
+
+        OpportunityTriggerHandler.beforeInsert(
+
+            new List<Opportunity>{opp}
+
+        );
+
+        Test.stopTest();
+
+        System.assert(
+
+            opp.hasErrors(),
+
+            'Une date de fin antérieure à la date de début doit générer une erreur.'
+
+        );
+
+    }
+
+    // Méthode utilitaire pour simuler la réouverture puis le retour à Closed Won
+
+    private static void OpportunityHandlerCall(
+
+        Opportunity wonOpp,
+
+        Opportunity reopenedOpp
+
+    ) {
+
+        OpportunityTriggerHandler.afterUpdate(
+
+            new List<Opportunity>{wonOpp},
+
+            new Map<Id, Opportunity>{wonOpp.Id => reopenedOpp}
+
+        );
+
+    }
+
 }

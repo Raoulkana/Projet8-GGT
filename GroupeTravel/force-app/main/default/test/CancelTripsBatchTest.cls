@@ -1,151 +1,266 @@
 @isTest
 public class CancelTripsBatchTest {
+/**
 
-    /*
-     * =========================
-     * TEST DATA HELPER
-     * =========================
-     */
-    private static Trip__c createTrip(
-        String name,
-        Integer startOffset,
-        Integer endOffset,
-        Integer participants,
-        String status
-    ) {
-        return new Trip__c(
-            Name = name,
-            StartDate__c = Date.today().addDays(startOffset),
-            EndDate__c = Date.today().addDays(endOffset),
-            NumberOfParticipant__c = participants,
-            Status__c = status
-        );
-    }
+ * Test 1 :
 
-    /*
-     * =========================
-     * MAIN BATCH TEST
-     * =========================
-     */
-    @isTest
-    static void testCancelTripsBatch() {
+ * Vérifie que les voyages ayant moins de 10 participants
 
-        List<Trip__c> trips = new List<Trip__c>{
+ * sont annulés lorsqu'ils commencent dans les 7 prochains jours.
 
-            createTrip('Trip Cancel', 7, 10, 5, 'A venir'),
-            createTrip('Trip OK', 7, 10, 15, 'A venir'),
-            createTrip('Already Cancelled', 7, 10, 3, 'Annulé'),
-            createTrip('Other Date', 15, 20, 2, 'A venir')
-        };
+ */
 
-        insert trips;
+@IsTest
 
-        Test.startTest();
+static void testCancelTripsWithInsufficientParticipants() {
 
-        CancelTripsBatch batch = new CancelTripsBatch();
-        Database.executeBatch(batch, 200);
+    Date todayDate = Date.today();
 
-        Test.stopTest();
+    Trip__c trip1 = new Trip__c(
 
-        Map<String, Trip__c> resultMap = new Map<String, Trip__c>();
-        for (Trip__c t : [
-            SELECT Name, Status__c
-            FROM Trip__c
-        ]) {
-            resultMap.put(t.Name, t);
-        }
+        Name = 'Voyage Rome',
+
+        Destination__c = 'Rome',
+
+        StartDate__c = todayDate.addDays(3),
+
+        EndDate__c = todayDate.addDays(6),
+
+        NumberOfParticipant__c = 5,
+
+        Status__c = 'A venir'
+
+    );
+
+    Trip__c trip2 = new Trip__c(
+
+        Name = 'Voyage Paris',
+
+        Destination__c = 'Paris',
+
+        StartDate__c = todayDate.addDays(7),
+
+        EndDate__c = todayDate.addDays(10),
+
+        NumberOfParticipant__c = 8,
+
+        Status__c = 'A venir'
+
+    );
+
+    insert new List<Trip__c>{trip1, trip2};
+
+    Test.startTest();
+
+    Database.executeBatch(new CancelTripsBatch(), 200);
+
+    Test.stopTest();
+
+    List<Trip__c> updatedTrips = [
+
+        SELECT Id, Status__c
+
+        FROM Trip__c
+
+        WHERE Id IN :new Set<Id>{trip1.Id, trip2.Id}
+
+    ];
+
+    System.assertEquals(2, updatedTrips.size());
+
+    for (Trip__c trip : updatedTrips) {
 
         System.assertEquals(
+
             'Annulé',
-            resultMap.get('Trip Cancel').Status__c
+
+            trip.Status__c,
+
+            'Le voyage aurait dû être annulé.'
+
         );
 
-        System.assertEquals(
-            'A venir',
-            resultMap.get('Trip OK').Status__c
-        );
-
-        System.assertEquals(
-            'Annulé',
-            resultMap.get('Already Cancelled').Status__c
-        );
-
-        System.assertEquals(
-            'A venir',
-            resultMap.get('Other Date').Status__c
-        );
     }
 
-    /*
-     * =========================
-     * NO DATA CASE
-     * =========================
-     */
-    @isTest
-    static void testBatchWithNoTrips() {
+}
 
-        Test.startTest();
+/**
 
-        Database.executeBatch(new CancelTripsBatch(), 200);
+ * Test 2 :
 
-        Test.stopTest();
+ * Vérifie qu'un voyage ayant au moins 10 participants
 
-        System.assert(true);
-    }
+ * n'est pas annulé.
 
-    /*
-     * =========================
-     * START METHOD
-     * =========================
-     */
-    @isTest
-    static void testStartMethod() {
+ */
 
-        Trip__c trip = createTrip(
-            'Trip Start Test',
-            7,
-            10,
-            2,
-            'A venir'
-        );
+@IsTest
 
-        insert trip;
+static void testTripsWithEnoughParticipants() {
 
-        Test.startTest();
+    Trip__c trip = new Trip__c(
 
-        CancelTripsBatch batch = new CancelTripsBatch();
-        Database.QueryLocator ql = batch.start(null);
+        Name = 'Voyage Madrid',
 
-        Test.stopTest();
+        Destination__c = 'Madrid',
 
-        System.assertNotEquals(null, ql);
-    }
+        StartDate__c = Date.today().addDays(5),
 
-    /*
-     * =========================
-     * FINISH METHOD COVERAGE
-     * =========================
-     */
-    @isTest
-    static void testFinishMethod() {
+        EndDate__c = Date.today().addDays(8),
 
-        Trip__c trip = createTrip(
-            'Trip Finish Test',
-            7,
-            10,
-            5,
-            'A venir'
-        );
+        NumberOfParticipant__c = 15,
 
-        insert trip;
+        Status__c = 'A venir'
 
-        Test.startTest();
+    );
 
-        CancelTripsBatch batch = new CancelTripsBatch();
-        Database.executeBatch(batch, 200);
+    insert trip;
 
-        Test.stopTest();
+    Test.startTest();
 
-        System.assert(true);
-    }
+    Database.executeBatch(new CancelTripsBatch(), 200);
+
+    Test.stopTest();
+
+    trip = [
+
+        SELECT Status__c
+
+        FROM Trip__c
+
+        WHERE Id = :trip.Id
+
+    ];
+
+    System.assertEquals(
+
+        'A venir',
+
+        trip.Status__c,
+
+        'Un voyage ayant suffisamment de participants ne doit pas être annulé.'
+
+    );
+
+}
+
+/**
+
+ * Test 3 :
+
+ * Vérifie qu'un voyage déjà annulé
+
+ * conserve son statut.
+
+ */
+
+@IsTest
+
+static void testAlreadyCancelledTrip() {
+
+    Trip__c trip = new Trip__c(
+
+        Name = 'Voyage Berlin',
+
+        Destination__c = 'Berlin',
+
+        StartDate__c = Date.today().addDays(4),
+
+        EndDate__c = Date.today().addDays(7),
+
+        NumberOfParticipant__c = 3,
+
+        Status__c = 'Annulé'
+
+    );
+
+    insert trip;
+
+    Test.startTest();
+
+    Database.executeBatch(new CancelTripsBatch(), 200);
+
+    Test.stopTest();
+
+    trip = [
+
+        SELECT Status__c
+
+        FROM Trip__c
+
+        WHERE Id = :trip.Id
+
+    ];
+
+    System.assertEquals(
+
+        'Annulé',
+
+        trip.Status__c,
+
+        'Le statut du voyage doit rester Annulé.'
+
+    );
+
+}
+
+/**
+
+ * Test 4 :
+
+ * Vérifie qu'un voyage dont le départ est après J+7
+
+ * n'est pas annulé.
+
+ */
+
+@IsTest
+
+static void testTripOutsideDateRange() {
+
+    Trip__c trip = new Trip__c(
+
+        Name = 'Voyage Tokyo',
+
+        Destination__c = 'Tokyo',
+
+        StartDate__c = Date.today().addDays(10),
+
+        EndDate__c = Date.today().addDays(15),
+
+        NumberOfParticipant__c = 2,
+
+        Status__c = 'A venir'
+
+    );
+
+    insert trip;
+
+    Test.startTest();
+
+    Database.executeBatch(new CancelTripsBatch(), 200);
+
+    Test.stopTest();
+
+    trip = [
+
+        SELECT Status__c
+
+        FROM Trip__c
+
+        WHERE Id = :trip.Id
+
+    ];
+
+    System.assertEquals(
+
+        'A venir',
+
+        trip.Status__c,
+
+        'Un voyage hors de la plage de 7 jours ne doit pas être annulé.'
+
+    );
+
+}
 }
