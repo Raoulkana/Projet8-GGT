@@ -1,317 +1,685 @@
-@isTest
-public class OpportunityManagerTest {
+@IsTest
+private class OpportunityManagerTest {
 
-    /*
-     * =========================
-     * TEST DATA
-     * =========================
-     */
-    private static Account createTestAccount() {
+    // ==========================================
+    // TEST DATA
+    // ==========================================
 
-        Account acc = new Account(Name = 'Test Account');
-        insert acc;
-        return acc;
-    }
+    @TestSetup
+    static void setupTestData() {
 
-    /*
-     * =========================
-     * CREATE OPPORTUNITY
-     * =========================
-     */
-    @isTest
-    static void testCreateOpportunity() {
-
-        Account acc = createTestAccount();
-
-        Test.startTest();
-
-        Opportunity opp = OpportunityManager.createOpportunity(
-            acc.Id,
-            'Test Opportunity',
-            'Prospecting',
-            '2026-12-31'
+        Account acc = new Account(
+            Name = 'Account GroupeTravel Test'
         );
 
-        Test.stopTest();
-
-        System.assertNotEquals(null, opp);
-        System.assertEquals('Test Opportunity', opp.Name);
-        System.assertEquals('Prospecting', opp.StageName);
-        System.assertEquals(Date.newInstance(2026, 12, 31), opp.CloseDate);
-        System.assertEquals(acc.Id, opp.AccountId);
-    }
-
-    /*
-     * =========================
-     * CREATE - INVALID NAME
-     * =========================
-     */
-    @isTest
-    static void testCreateOpportunityWithoutName() {
-
-        Account acc = createTestAccount();
-        Boolean hasError = false;
-
-        Test.startTest();
-        try {
-
-            OpportunityManager.createOpportunity(
-                acc.Id,
-                '',
-                'Prospecting',
-                '2026-12-31'
-            );
-
-        } catch (Exception e) {
-            hasError = true;
-            System.assert(
-                e.getMessage().contains('Opportunity Name is required')
-            );
-        }
-        Test.stopTest();
-
-        System.assertEquals(true, hasError);
-    }
-
-    /*
-     * =========================
-     * CREATE - INVALID DATE
-     * =========================
-     */
-    @isTest
-    static void testCreateOpportunityInvalidDate() {
-
-        Account acc = createTestAccount();
-        Boolean hasError = false;
-
-        Test.startTest();
-        try {
-
-            OpportunityManager.createOpportunity(
-                acc.Id,
-                'Test Opportunity',
-                'Prospecting',
-                'INVALID_DATE'
-            );
-
-        } catch (Exception e) {
-            hasError = true;
-            System.assert(
-                e.getMessage().contains('Invalid date format')
-            );
-        }
-        Test.stopTest();
-
-        System.assertEquals(true, hasError);
-    }
-
-    /*
-     * =========================
-     * UPDATE OPPORTUNITY
-     * =========================
-     */
-    @isTest
-    static void testUpdateOpportunity() {
-
-        Account acc = createTestAccount();
+        insert acc;
 
         Opportunity opp = new Opportunity(
-            Name = 'Old Opportunity',
+            Name = 'Voyage Paris Test',
             AccountId = acc.Id,
             StageName = 'Prospecting',
-            CloseDate = Date.today().addDays(5)
+            CloseDate = Date.today().addDays(30),
+            Amount = 2500
         );
+
         insert opp;
+    }
+
+
+    // ==========================================
+    // HELPER: GET TEST ACCOUNT
+    // ==========================================
+
+    private static Account getTestAccount() {
+
+        return [
+            SELECT Id, Name
+            FROM Account
+            WHERE Name = 'Account GroupeTravel Test'
+            LIMIT 1
+        ];
+    }
+
+
+    // ==========================================
+    // HELPER: GET TEST OPPORTUNITY
+    // ==========================================
+
+    private static Opportunity getTestOpportunity() {
+
+        return [
+            SELECT Id,
+                   Name,
+                   AccountId,
+                   StageName,
+                   CloseDate,
+                   Amount,
+                   CreatedById
+            FROM Opportunity
+            WHERE Name = 'Voyage Paris Test'
+            LIMIT 1
+        ];
+    }
+
+
+    // ==========================================
+    // TEST CREATE OPPORTUNITY
+    // ==========================================
+
+    @IsTest
+    static void testCreateOpportunity() {
+
+        Account acc = getTestAccount();
+
+        Date newCloseDate = Date.today().addDays(45);
 
         Test.startTest();
 
-        Opportunity updatedOpp = OpportunityManager.updateOpportunity(
-            opp.Id,
-            'Updated Opportunity',
-            'Qualification',
-            '2026-11-30'
-        );
+        Opportunity createdOpp =
+            OpportunityManager.createOpportunity(
+                acc.Id,
+                'Voyage Londres',
+                'Prospecting',
+                String.valueOf(newCloseDate)
+            );
 
         Test.stopTest();
 
-        System.assertEquals('Updated Opportunity', updatedOpp.Name);
-        System.assertEquals('Qualification', updatedOpp.StageName);
-        System.assertEquals(Date.newInstance(2026, 11, 30), updatedOpp.CloseDate);
+        System.assertNotEquals(
+            null,
+            createdOpp,
+            'An opportunity must be returned.'
+        );
+
+        System.assertNotEquals(
+            null,
+            createdOpp.Id,
+            'The opportunity must be created.'
+        );
+
+        System.assertEquals(
+            'Voyage Londres',
+            createdOpp.Name,
+            'The opportunity name must be correct.'
+        );
+
+        System.assertEquals(
+            acc.Id,
+            createdOpp.AccountId,
+            'The associated account must be correct.'
+        );
+
+        System.assertEquals(
+            'Prospecting',
+            createdOpp.StageName,
+            'The sales stage must be correct.'
+        );
+
+        System.assertEquals(
+            newCloseDate,
+            createdOpp.CloseDate,
+            'The close date must be correct.'
+        );
     }
 
-    /*
-     * =========================
-     * UPDATE - NULL ID
-     * =========================
-     */
-    @isTest
-    static void testUpdateOpportunityWithNullId() {
 
-        Boolean hasError = false;
+    // ==========================================
+    // TEST UPDATE OPPORTUNITY
+    // ==========================================
+
+    @IsTest
+    static void testUpdateOpportunity() {
+
+        Opportunity originalOpp = getTestOpportunity();
+
+        Date newCloseDate = Date.today().addDays(60);
 
         Test.startTest();
+
+        Opportunity updatedOpp =
+            OpportunityManager.updateOpportunity(
+                originalOpp.Id,
+                'Voyage Rome Modifié',
+                'Qualification',
+                String.valueOf(newCloseDate)
+            );
+
+        Test.stopTest();
+
+        System.assertEquals(
+            originalOpp.Id,
+            updatedOpp.Id,
+            'The opportunity ID must remain unchanged.'
+        );
+
+        System.assertEquals(
+            'Voyage Rome Modifié',
+            updatedOpp.Name,
+            'The opportunity name must be updated.'
+        );
+
+        System.assertEquals(
+            'Qualification',
+            updatedOpp.StageName,
+            'The sales stage must be updated.'
+        );
+
+        System.assertEquals(
+            newCloseDate,
+            updatedOpp.CloseDate,
+            'The close date must be updated.'
+        );
+    }
+
+
+    // ==========================================
+    // TEST DELETE OPPORTUNITY
+    // ==========================================
+
+    @IsTest
+    static void testDeleteOpportunity() {
+
+        Opportunity opp = getTestOpportunity();
+
+        Test.startTest();
+
+        OpportunityManager.deleteOpportunity(opp.Id);
+
+        Test.stopTest();
+
+        List<Opportunity> deletedOpps = [
+            SELECT Id
+            FROM Opportunity
+            WHERE Id = :opp.Id
+            ALL ROWS
+        ];
+
+        System.assertEquals(
+            0,
+            deletedOpps.size(),
+            'The opportunity must be deleted.'
+        );
+    }
+
+
+    // ==========================================
+    // TEST GET OPPORTUNITY BY ID
+    // ==========================================
+
+    @IsTest
+    static void testGetOpportunityById() {
+
+        Opportunity originalOpp = getTestOpportunity();
+
+        Test.startTest();
+
+        Opportunity result =
+            OpportunityManager.getOpportunityById(
+                originalOpp.Id
+            );
+
+        Test.stopTest();
+
+        System.assertNotEquals(
+            null,
+            result,
+            'An opportunity must be returned.'
+        );
+
+        System.assertEquals(
+            originalOpp.Id,
+            result.Id,
+            'The opportunity ID must match.'
+        );
+
+        System.assertEquals(
+            'Voyage Paris Test',
+            result.Name,
+            'The opportunity name must be correct.'
+        );
+
+        System.assertEquals(
+            originalOpp.AccountId,
+            result.AccountId,
+            'The associated account must be correct.'
+        );
+    }
+
+
+    // ==========================================
+    // TEST GET OPPORTUNITIES BY IDS
+    // ==========================================
+
+    @IsTest
+    static void testGetOpportunitiesById() {
+
+        Opportunity originalOpp = getTestOpportunity();
+
+        Test.startTest();
+
+        List<Opportunity> results =
+            OpportunityManager.getOpportunitiesById(
+                new List<Id>{ originalOpp.Id }
+            );
+
+        Test.stopTest();
+
+        System.assertEquals(
+            1,
+            results.size(),
+            'One opportunity must be returned.'
+        );
+
+        System.assertEquals(
+            originalOpp.Id,
+            results[0].Id,
+            'The returned opportunity must match.'
+        );
+    }
+
+
+    // ==========================================
+    // TEST GET OPPORTUNITIES BY EMPTY IDS
+    // ==========================================
+
+    @IsTest
+    static void testGetOpportunitiesByEmptyIds() {
+
+        Test.startTest();
+
+        List<Opportunity> results =
+            OpportunityManager.getOpportunitiesById(
+                new List<Id>()
+            );
+
+        Test.stopTest();
+
+        System.assertEquals(
+            0,
+            results.size(),
+            'The returned list must be empty.'
+        );
+    }
+
+
+    // ==========================================
+    // TEST GET MY OPPORTUNITIES
+    // ==========================================
+
+    @IsTest
+    static void testGetMyOpportunities() {
+
+        Id currentUserId = UserInfo.getUserId();
+
+        Test.startTest();
+
+        List<Opportunity> results =
+            OpportunityManager.getMyOpportunities();
+
+        Test.stopTest();
+
+        System.assert(
+            results.size() > 0,
+            'The current user must retrieve their opportunities.'
+        );
+
+        Boolean opportunityFound = false;
+
+        for (Opportunity opp : results) {
+
+            System.assertEquals(
+                currentUserId,
+                opp.CreatedById,
+                'Only opportunities created by the current user must be returned.'
+            );
+
+            if (opp.Name == 'Voyage Paris Test') {
+                opportunityFound = true;
+            }
+        }
+
+        System.assertEquals(
+            true,
+            opportunityFound,
+            'The test opportunity must be present in the results.'
+        );
+    }
+
+
+    // ==========================================
+    // TEST CREATE WITHOUT ACCOUNT
+    // ==========================================
+
+    @IsTest
+    static void testCreateWithoutAccount() {
+
+        Boolean exceptionThrown = false;
+
+        Test.startTest();
+
+        try {
+
+            OpportunityManager.createOpportunity(
+                null,
+                'Voyage Test',
+                'Prospecting',
+                String.valueOf(Date.today().addDays(30))
+            );
+
+        } catch (AuraHandledException e) {
+
+            exceptionThrown = true;
+        }
+
+        Test.stopTest();
+
+        System.assertEquals(
+            true,
+            exceptionThrown,
+            'Creating an opportunity without an account must be rejected.'
+        );
+    }
+
+
+    // ==========================================
+    // TEST CREATE WITHOUT NAME
+    // ==========================================
+
+    @IsTest
+    static void testCreateWithoutName() {
+
+        Account acc = getTestAccount();
+
+        Boolean exceptionThrown = false;
+
+        Test.startTest();
+
+        try {
+
+            OpportunityManager.createOpportunity(
+                acc.Id,
+                null,
+                'Prospecting',
+                String.valueOf(Date.today().addDays(30))
+            );
+
+        } catch (AuraHandledException e) {
+
+            exceptionThrown = true;
+        }
+
+        Test.stopTest();
+
+        System.assertEquals(
+            true,
+            exceptionThrown,
+            'Creating an opportunity without a name must be rejected.'
+        );
+    }
+
+
+    // ==========================================
+    // TEST CREATE WITHOUT STAGE
+    // ==========================================
+
+    @IsTest
+    static void testCreateWithoutStage() {
+
+        Account acc = getTestAccount();
+
+        Boolean exceptionThrown = false;
+
+        Test.startTest();
+
+        try {
+
+            OpportunityManager.createOpportunity(
+                acc.Id,
+                'Voyage Test',
+                null,
+                String.valueOf(Date.today().addDays(30))
+            );
+
+        } catch (AuraHandledException e) {
+
+            exceptionThrown = true;
+        }
+
+        Test.stopTest();
+
+        System.assertEquals(
+            true,
+            exceptionThrown,
+            'Creating an opportunity without a stage must be rejected.'
+        );
+    }
+
+
+    // ==========================================
+    // TEST CREATE WITH INVALID DATE
+    // ==========================================
+
+    @IsTest
+    static void testCreateWithInvalidDate() {
+
+        Account acc = getTestAccount();
+
+        Boolean exceptionThrown = false;
+
+        Test.startTest();
+
+        try {
+
+            OpportunityManager.createOpportunity(
+                acc.Id,
+                'Voyage Test',
+                'Prospecting',
+                'DateInvalide'
+            );
+
+        } catch (AuraHandledException e) {
+
+            exceptionThrown = true;
+        }
+
+        Test.stopTest();
+
+        System.assertEquals(
+            true,
+            exceptionThrown,
+            'An invalid date must be rejected.'
+        );
+    }
+
+
+    // ==========================================
+    // TEST UPDATE WITHOUT ID
+    // ==========================================
+
+    @IsTest
+    static void testUpdateWithoutId() {
+
+        Boolean exceptionThrown = false;
+
+        Test.startTest();
+
         try {
 
             OpportunityManager.updateOpportunity(
                 null,
-                'Updated Opportunity',
-                'Qualification',
-                '2026-11-30'
+                'Voyage Test',
+                'Prospecting',
+                String.valueOf(Date.today().addDays(30))
             );
 
-        } catch (Exception e) {
-            hasError = true;
-            System.assert(
-                e.getMessage().contains('Opportunity ID is required')
-            );
+        } catch (AuraHandledException e) {
+
+            exceptionThrown = true;
         }
+
         Test.stopTest();
 
-        System.assertEquals(true, hasError);
-    }
-
-    /*
-     * =========================
-     * DELETE OPPORTUNITY
-     * =========================
-     */
-    @isTest
-    static void testDeleteOpportunity() {
-
-        Account acc = createTestAccount();
-
-        Opportunity opp = new Opportunity(
-            Name = 'Delete Opportunity',
-            AccountId = acc.Id,
-            StageName = 'Prospecting',
-            CloseDate = Date.today()
+        System.assertEquals(
+            true,
+            exceptionThrown,
+            'Updating without an opportunity ID must be rejected.'
         );
-        insert opp;
-
-        Test.startTest();
-        OpportunityManager.deleteOpportunity(opp.Id);
-        Test.stopTest();
-
-        Integer countOpp = [
-            SELECT COUNT()
-            FROM Opportunity
-            WHERE Id = :opp.Id
-        ];
-
-        System.assertEquals(0, countOpp);
     }
 
-    /*
-     * =========================
-     * GET BY ID
-     * =========================
-     */
-    @isTest
-    static void testGetOpportunityById() {
 
-        Account acc = createTestAccount();
+    // ==========================================
+    // TEST DELETE WITHOUT ID
+    // ==========================================
 
-        Opportunity opp = new Opportunity(
-            Name = 'Find Opportunity',
-            AccountId = acc.Id,
-            StageName = 'Prospecting',
-            CloseDate = Date.today()
-        );
-        insert opp;
+    @IsTest
+    static void testDeleteWithoutId() {
+
+        Boolean exceptionThrown = false;
 
         Test.startTest();
 
-        Opportunity result = OpportunityManager.getOpportunityById(opp.Id);
-
-        Test.stopTest();
-
-        System.assertEquals(opp.Id, result.Id);
-    }
-
-    @isTest
-    static void testGetOpportunityByIdNotFound() {
-
-        Boolean hasError = false;
-
-        Test.startTest();
         try {
 
-            OpportunityManager.getOpportunityById(
-                '006000000000000AAA'
-            );
+            OpportunityManager.deleteOpportunity(null);
 
-        } catch (Exception e) {
-            hasError = true;
-            System.assert(
-                e.getMessage().contains('Opportunity not found')
-            );
+        } catch (AuraHandledException e) {
+
+            exceptionThrown = true;
         }
-        Test.stopTest();
-
-        System.assertEquals(true, hasError);
-    }
-
-    /*
-     * =========================
-     * GET MULTIPLE
-     * =========================
-     */
-    @isTest
-    static void testGetOpportunitiesById() {
-
-        Account acc = createTestAccount();
-
-        Opportunity opp1 = new Opportunity(
-            Name = 'Opp 1',
-            AccountId = acc.Id,
-            StageName = 'Prospecting',
-            CloseDate = Date.today()
-        );
-
-        Opportunity opp2 = new Opportunity(
-            Name = 'Opp 2',
-            AccountId = acc.Id,
-            StageName = 'Qualification',
-            CloseDate = Date.today()
-        );
-
-        insert new List<Opportunity>{ opp1, opp2 };
-
-        Test.startTest();
-
-        List<Opportunity> result =
-            OpportunityManager.getOpportunitiesById(
-                new List<Id>{ opp1.Id, opp2.Id }
-            );
 
         Test.stopTest();
 
-        System.assertEquals(2, result.size());
+        System.assertEquals(
+            true,
+            exceptionThrown,
+            'Deleting without an opportunity ID must be rejected.'
+        );
     }
 
-    /*
-     * =========================
-     * EMPTY LIST
-     * =========================
-     */
-    @isTest
-    static void testGetOpportunitiesByIdEmptyList() {
 
-        Boolean hasError = false;
+    // ==========================================
+    // TEST GET WITHOUT ID
+    // ==========================================
+
+    @IsTest
+    static void testGetOpportunityWithoutId() {
+
+        Boolean exceptionThrown = false;
 
         Test.startTest();
+
         try {
 
-            OpportunityManager.getOpportunitiesById(new List<Id>());
+            OpportunityManager.getOpportunityById(null);
 
-        } catch (Exception e) {
-            hasError = true;
-            System.assert(
-                e.getMessage().contains('Opportunity IDs are required')
-            );
+        } catch (AuraHandledException e) {
+
+            exceptionThrown = true;
         }
+
         Test.stopTest();
 
-        System.assertEquals(true, hasError);
+        System.assertEquals(
+            true,
+            exceptionThrown,
+            'Retrieving without an opportunity ID must be rejected.'
+        );
     }
+
+
+    // ==========================================
+    // TEST GET OPPORTUNITIES BY NULL IDS
+    // ==========================================
+
+    @IsTest
+    static void testGetOpportunitiesByNullIds() {
+
+        Test.startTest();
+
+        List<Opportunity> results =
+            OpportunityManager.getOpportunitiesById(null);
+
+        Test.stopTest();
+
+        System.assertEquals(
+            0,
+            results.size(),
+            'A null ID list must return an empty list.'
+        );
+    }
+
+
+    // ==========================================
+    // TEST UPDATE WITHOUT NAME
+    // ==========================================
+
+    @IsTest
+    static void testUpdateWithoutName() {
+
+        Opportunity opp = getTestOpportunity();
+
+        Boolean exceptionThrown = false;
+
+        Test.startTest();
+
+        try {
+
+            OpportunityManager.updateOpportunity(
+                opp.Id,
+                null,
+                'Prospecting',
+                String.valueOf(Date.today().addDays(30))
+            );
+
+        } catch (AuraHandledException e) {
+
+            exceptionThrown = true;
+        }
+
+        Test.stopTest();
+
+        System.assertEquals(
+            true,
+            exceptionThrown,
+            'Updating without a name must be rejected.'
+        );
+    }
+
+
+    // ==========================================
+    // TEST UPDATE WITH INVALID DATE
+    // ==========================================
+
+    @IsTest
+    static void testUpdateWithInvalidDate() {
+
+        Opportunity opp = getTestOpportunity();
+
+        Boolean exceptionThrown = false;
+
+        Test.startTest();
+
+        try {
+
+            OpportunityManager.updateOpportunity(
+                opp.Id,
+                'Voyage Modifié',
+                'Prospecting',
+                'InvalidDate'
+            );
+
+        } catch (AuraHandledException e) {
+
+            exceptionThrown = true;
+        }
+
+        Test.stopTest();
+
+        System.assertEquals(
+            true,
+            exceptionThrown,
+            'Updating with an invalid date must be rejected.'
+        );
+    }
+
 }

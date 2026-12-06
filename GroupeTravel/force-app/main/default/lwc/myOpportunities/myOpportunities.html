@@ -1,0 +1,236 @@
+<template>
+
+    <lightning-card
+        title="Mes opportunités de voyages"
+        icon-name="standard:opportunity">
+
+        <!-- HEADER ACTIONS -->
+
+        <div class="slds-p-horizontal_medium slds-p-top_small">
+
+            <div class="header-actions">
+
+                <div class="header-info">
+
+                    <p class="subtitle">
+                        Retrouvez toutes les opportunités que vous avez créées.
+                    </p>
+
+                    <p class="total-count">
+                        Total : {totalOpportunities} opportunité(s)
+                    </p>
+
+                </div>
+
+                <div class="buttons">
+
+                    <lightning-button
+                        label="Actualiser"
+                        icon-name="utility:refresh"
+                        onclick={handleRefresh}>
+                    </lightning-button>
+
+                    <lightning-button
+                        label="Nouvelle opportunité"
+                        variant="brand"
+                        icon-name="utility:add"
+                        onclick={openCreateModal}>
+                    </lightning-button>
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <!-- LOADING -->
+
+        <template if:true={isLoading}>
+
+            <lightning-spinner
+                alternative-text="Chargement des opportunités"
+                size="medium">
+            </lightning-spinner>
+
+        </template>
+
+
+        <!-- OPPORTUNITIES TABLE -->
+
+        <template if:true={hasOpportunities}>
+
+            <div class="slds-p-around_medium">
+
+                <lightning-datatable
+                    key-field="Id"
+                    data={opportunities}
+                    columns={columns}
+                    hide-checkbox-column
+                    onrowaction={handleRowAction}>
+                </lightning-datatable>
+
+            </div>
+
+        </template>
+
+
+        <!-- EMPTY STATE -->
+
+        <template if:false={hasOpportunities}>
+
+            <template if:false={isLoading}>
+
+                <div class="empty-state">
+
+                    <lightning-icon
+                        icon-name="standard:opportunity"
+                        size="large">
+                    </lightning-icon>
+
+                    <h2>
+                        Aucune opportunité trouvée
+                    </h2>
+
+                    <p>
+                        Commencez par créer votre première opportunité de voyage.
+                    </p>
+
+                    <lightning-button
+                        label="Créer une opportunité"
+                        variant="brand"
+                        onclick={openCreateModal}>
+                    </lightning-button>
+
+                </div>
+
+            </template>
+
+        </template>
+
+    </lightning-card>
+
+
+    <!-- CREATE / UPDATE MODAL -->
+
+    <template if:true={showModal}>
+
+        <section
+            role="dialog"
+            tabindex="-1"
+            aria-modal="true"
+            aria-labelledby="modal-heading"
+            class="slds-modal slds-fade-in-open">
+
+            <div class="slds-modal__container">
+
+                <!-- MODAL HEADER -->
+
+                <header class="slds-modal__header">
+
+                    <lightning-button-icon
+                        icon-name="utility:close"
+                        alternative-text="Fermer"
+                        onclick={closeModal}
+                        class="slds-modal__close">
+                    </lightning-button-icon>
+
+                    <h2
+                        id="modal-heading"
+                        class="slds-text-heading_medium">
+
+                        {modalTitle}
+
+                    </h2>
+
+                </header>
+
+
+                <!-- MODAL BODY -->
+
+                <div class="slds-modal__content slds-p-around_medium">
+
+                    <!-- ACCOUNT PICKER : CREATE ONLY -->
+
+                    <template if:false={isEditMode}>
+
+                        <lightning-record-picker
+                            label="Compte associé"
+                            placeholder="Rechercher un compte..."
+                            object-api-name="Account"
+                            value={accountId}
+                            required
+                            onchange={handleAccountChange}>
+                        </lightning-record-picker>
+
+                    </template>
+
+
+                    <!-- OPPORTUNITY NAME -->
+
+                    <lightning-input
+                        class="slds-m-top_medium"
+                        label="Nom de l'opportunité"
+                        name="opportunityName"
+                        value={opportunityName}
+                        onchange={handleInputChange}
+                        required>
+                    </lightning-input>
+
+
+                    <!-- STAGE -->
+
+                    <lightning-combobox
+                        class="slds-m-top_medium"
+                        label="Étape commerciale"
+                        name="stageName"
+                        value={stageName}
+                        options={stageOptions}
+                        onchange={handleInputChange}
+                        required>
+                    </lightning-combobox>
+
+
+                    <!-- CLOSE DATE -->
+
+                    <lightning-input
+                        class="slds-m-top_medium"
+                        type="date"
+                        label="Date de clôture"
+                        name="closeDate"
+                        value={closeDate}
+                        onchange={handleInputChange}
+                        required>
+                    </lightning-input>
+
+                </div>
+
+
+                <!-- MODAL FOOTER -->
+
+                <footer class="slds-modal__footer">
+
+                    <lightning-button
+                        label="Annuler"
+                        onclick={closeModal}>
+                    </lightning-button>
+
+                    <lightning-button
+                        class="slds-m-left_small"
+                        label="Enregistrer"
+                        variant="brand"
+                        onclick={handleSave}
+                        disabled={isSaving}>
+                    </lightning-button>
+
+                </footer>
+
+            </div>
+
+        </section>
+
+        <div class="slds-backdrop slds-backdrop_open"></div>
+
+    </template>
+
+</template>
