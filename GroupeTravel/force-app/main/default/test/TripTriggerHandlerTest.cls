@@ -9,7 +9,6 @@ public class TripTriggerHandlerTest {
     private static Trip__c createValidTrip() {
 
         return new Trip__c(
-            Name = 'Test Trip',
             StartDate__c = Date.today().addDays(5),
             EndDate__c = Date.today().addDays(10)
         );
@@ -30,26 +29,7 @@ public class TripTriggerHandlerTest {
         Test.stopTest();
 
         System.assertNotEquals(null, trip.Id);
-    }
-
-    /*
-     * =========================
-     * BEFORE INSERT - NO NAME
-     * =========================
-     */
-    @isTest
-    static void testBeforeInsertWithoutName() {
-
-        Trip__c trip = createValidTrip();
-        trip.Name = null;
-
-        try {
-            insert trip;
-            System.assert(false, 'Erreur attendue');
-        }
-        catch (DmlException e) {
-            System.assert(e.getMessage().contains('Trip Name is required'));
-        }
+        System.assertNotEquals(null, trip.Name);
     }
 
     /*
@@ -65,10 +45,12 @@ public class TripTriggerHandlerTest {
 
         try {
             insert trip;
-            System.assert(false);
+            System.assert(false, 'Erreur attendue');
         }
         catch (DmlException e) {
-            System.assert(e.getMessage().contains('Start Date is required'));
+            System.assert(
+                e.getMessage().contains('Start Date is required')
+            );
         }
     }
 
@@ -85,10 +67,12 @@ public class TripTriggerHandlerTest {
 
         try {
             insert trip;
-            System.assert(false);
+            System.assert(false, 'Erreur attendue');
         }
         catch (DmlException e) {
-            System.assert(e.getMessage().contains('End Date is required'));
+            System.assert(
+                e.getMessage().contains('End Date is required')
+            );
         }
     }
 
@@ -101,15 +85,20 @@ public class TripTriggerHandlerTest {
     static void testBeforeInsertInvalidDates() {
 
         Trip__c trip = createValidTrip();
+
         trip.StartDate__c = Date.today().addDays(10);
         trip.EndDate__c = Date.today().addDays(5);
 
         try {
             insert trip;
-            System.assert(false);
+            System.assert(false, 'Erreur attendue');
         }
         catch (DmlException e) {
-            System.assert(e.getMessage().contains('Start Date must be before End Date'));
+            System.assert(
+                e.getMessage().contains(
+                    'Start Date must be before End Date'
+                )
+            );
         }
     }
 
@@ -124,7 +113,6 @@ public class TripTriggerHandlerTest {
         Trip__c trip = createValidTrip();
         insert trip;
 
-        trip.Name = 'Updated Trip';
         trip.StartDate__c = Date.today().addDays(6);
         trip.EndDate__c = Date.today().addDays(12);
 
@@ -146,9 +134,11 @@ public class TripTriggerHandlerTest {
         Trip__c trip = createValidTrip();
 
         Test.startTest();
+
         TripTriggerHandler.handleDateValidation(
             new List<Trip__c>{ trip }
         );
+
         Test.stopTest();
 
         System.assert(true);
@@ -162,12 +152,12 @@ public class TripTriggerHandlerTest {
     @isTest
     static void testNullTrip() {
 
-        Trip__c trip = null;
-
         Test.startTest();
+
         TripTriggerHandler.handleDateValidation(
-            new List<Trip__c>{ trip }
+            new List<Trip__c>{ null }
         );
+
         Test.stopTest();
 
         System.assert(true);

@@ -1,57 +1,84 @@
 global with sharing class CancelTripsBatch
-    implements Database.Batchable<Trip__c>, Database.Stateful {
+    implements Database.Batchable<SObject>, Database.Stateful {
 
     private static final Integer DAYS_BEFORE_TRIP = 7;
     private static final Integer MIN_PARTICIPANTS = 10;
     private static final String STATUS_CANCELLED = 'Annulé';
+    private static final String STATUS_PENDING = 'A venir';
 
     global Integer cancelledTripsCount = 0;
     global Integer errorCount = 0;
 
+    // Récupération des voyages à annuler
     global Database.QueryLocator start(Database.BatchableContext bc) {
+
         Date todayDate = Date.today();
         Date latestStartDate = todayDate.addDays(DAYS_BEFORE_TRIP);
 
         return Database.getQueryLocator([
-            SELECT Id, Name, StartDate__c, NumberOfParticipant__c, Status__c
+            SELECT Id, Name, StartDate__c,
+                   EndDate__c, NumberOfParticipant__c, Status__c
             FROM Trip__c
             WHERE StartDate__c >= :todayDate
               AND StartDate__c <= :latestStartDate
               AND NumberOfParticipant__c < :MIN_PARTICIPANTS
-              AND (Status__c = NULL OR Status__c != :STATUS_CANCELLED)
+              AND Status__c = :STATUS_PENDING
         ]);
     }
 
+    // Annulation des voyages sélectionnés
     global void execute(
         Database.BatchableContext bc,
-        List<Trip__c> scope
+        List<SObject> scope
     ) {
+
         List<Trip__c> tripsToUpdate = new List<Trip__c>();
 
-        for (Trip__c trip : scope) {
-            if (trip.Status__c != STATUS_CANCELLED) {
-                trip.Status__c = STATUS_CANCELLED;
-                tripsToUpdate.add(trip);
-            }
+        for (SObject record : scope) {
+            Trip__c trip = (Trip__c) record;
+
+            trip.Status__c = STATUS_CANCELLED;
+            tripsToUpdate.add(trip);
         }
 
         if (!tripsToUpdate.isEmpty()) {
-            Database.SaveResult[] results = Database.update(tripsToUpdate, false);
+
+            Database.SaveResult[] results =
+                Database.update(tripsToUpdate, false);
+
             for (Database.SaveResult result : results) {
+
                 if (result.isSuccess()) {
                     cancelledTripsCount++;
+
                 } else {
                     errorCount++;
+
                     for (Database.Error err : result.getErrors()) {
-                        System.debug(LoggingLevel.ERROR, err.getMessage());
+                        System.debug(
+                            LoggingLevel.ERROR,
+                            'Erreur : ' +
+                            err.getStatusCode() +
+                            ' - ' +
+                            err.getMessage()
+                        );
                     }
                 }
             }
         }
     }
 
+    // Fin du traitement
     global void finish(Database.BatchableContext bc) {
-        System.debug('CancelTripsBatch terminé. Voyages annulés : ' +
-            cancelledTripsCount + '. Erreurs : ' + errorCount + '.');
+
+        System.debug('====================================');
+        System.debug('CANCEL TRIPS BATCH TERMINÉ');
+        System.debug(
+            'Voyages annulés : ' + cancelledTripsCount
+        );
+        System.debug(
+            'Nombre d’erreurs : ' + errorCount
+        );
+        System.debug('====================================');
     }
 }

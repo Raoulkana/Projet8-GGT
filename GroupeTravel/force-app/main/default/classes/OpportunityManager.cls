@@ -1,309 +1,307 @@
 public with sharing class OpportunityManager {
+// ==========================================
+// CREATE OPPORTUNITY
+// ==========================================
 
-    // ==========================================
-    // CREATE OPPORTUNITY
-    // ==========================================
+@AuraEnabled
+public static Opportunity createOpportunity(
+    Id accountId,
+    String opportunityName,
+    String stageName,
+    String closeDate
+) {
 
-    @AuraEnabled
-    public static Opportunity createOpportunity(
-        Id accountId,
-        String opportunityName,
-        String stageName,
-        String closeDate
+    validateOpportunityInputs(
+        accountId,
+        opportunityName,
+        stageName,
+        closeDate
+    );
+
+    Opportunity opp = new Opportunity(
+        AccountId = accountId,
+        Name = opportunityName.trim(),
+        StageName = stageName,
+        CloseDate = parseDate(closeDate),
+        Discount_Percent__c = 0
+    );
+
+    Database.insert(
+        opp,
+        AccessLevel.USER_MODE
+    );
+
+    return getOpportunityById(opp.Id);
+}
+
+
+// ==========================================
+// UPDATE OPPORTUNITY
+// ==========================================
+
+@AuraEnabled
+public static Opportunity updateOpportunity(
+    Id opportunityId,
+    String opportunityName,
+    String stageName,
+    String closeDate
+) {
+
+    if (opportunityId == null) {
+        throwException('Opportunity ID is required');
+    }
+
+    validateOpportunityFields(
+        opportunityName,
+        stageName,
+        closeDate
+    );
+
+    Opportunity opp = getOpportunityById(opportunityId);
+
+    opp.Name = opportunityName.trim();
+    opp.StageName = stageName;
+    opp.CloseDate = parseDate(closeDate);
+
+    Database.update(
+        opp,
+        AccessLevel.USER_MODE
+    );
+
+    return getOpportunityById(opp.Id);
+}
+
+
+// ==========================================
+// DELETE OPPORTUNITY
+// ==========================================
+
+@AuraEnabled
+public static void deleteOpportunity(
+    Id opportunityId
+) {
+
+    if (opportunityId == null) {
+        throwException('Opportunity ID is required');
+    }
+
+    Opportunity opp = getOpportunityById(opportunityId);
+
+    Database.delete(
+        opp,
+        AccessLevel.USER_MODE
+    );
+}
+
+
+// ==========================================
+// GET OPPORTUNITY BY ID
+// ==========================================
+
+@AuraEnabled(cacheable=true)
+public static Opportunity getOpportunityById(
+    Id opportunityId
+) {
+
+    if (opportunityId == null) {
+        throwException('Opportunity ID is required');
+    }
+
+    List<Opportunity> opportunities = [
+
+        SELECT Id,
+               Name,
+               AccountId,
+               Account.Name,
+               StageName,
+               CloseDate,
+               Amount,
+               Discount_Percent__c,
+               OwnerId,
+               Owner.Name,
+               CreatedById,
+               CreatedDate,
+               LastModifiedById,
+               LastModifiedDate
+
+        FROM Opportunity
+
+        WHERE Id = :opportunityId
+
+        WITH USER_MODE
+
+        LIMIT 1
+    ];
+
+    if (opportunities.isEmpty()) {
+        throwException('Opportunity not found');
+    }
+
+    return opportunities[0];
+}
+
+
+// ==========================================
+// GET OPPORTUNITIES BY IDS
+// ==========================================
+
+@AuraEnabled(cacheable=true)
+public static List<Opportunity> getOpportunitiesById(
+    List<Id> opportunityIds
+) {
+
+    if (
+        opportunityIds == null ||
+        opportunityIds.isEmpty()
     ) {
-
-        validateOpportunityInputs(
-            accountId,
-            opportunityName,
-            stageName,
-            closeDate
-        );
-
-        Opportunity opp = new Opportunity(
-            AccountId = accountId,
-            Name = opportunityName.trim(),
-            StageName = stageName,
-            CloseDate = parseDate(closeDate)
-        );
-
-        // Secure creation: CRUD + FLS
-        Database.insert(
-            opp,
-            AccessLevel.USER_MODE
-        );
-
-        return getOpportunityById(opp.Id);
+        return new List<Opportunity>();
     }
 
+    return [
 
-    // ==========================================
-    // UPDATE OPPORTUNITY
-    // ==========================================
+        SELECT Id,
+               Name,
+               AccountId,
+               Account.Name,
+               StageName,
+               CloseDate,
+               Amount,
+               Discount_Percent__c,
+               OwnerId,
+               Owner.Name,
+               CreatedById,
+               CreatedDate,
+               LastModifiedDate
 
-    @AuraEnabled
-    public static Opportunity updateOpportunity(
-        Id opportunityId,
-        String opportunityName,
-        String stageName,
-        String closeDate
-    ) {
+        FROM Opportunity
 
-        if (opportunityId == null) {
-            throwException('Opportunity ID is required');
-        }
+        WHERE Id IN :opportunityIds
 
-        validateOpportunityFields(
-            opportunityName,
-            stageName,
-            closeDate
-        );
+        WITH USER_MODE
 
-        Opportunity opp = getOpportunityById(opportunityId);
+        ORDER BY LastModifiedDate DESC
+    ];
+}
 
-        opp.Name = opportunityName.trim();
-        opp.StageName = stageName;
-        opp.CloseDate = parseDate(closeDate);
 
-        // Secure update: CRUD + FLS
-        Database.update(
-            opp,
-            AccessLevel.USER_MODE
-        );
+// ==========================================
+// GET MY OPPORTUNITIES
+// ==========================================
 
-        return getOpportunityById(opp.Id);
+@AuraEnabled(cacheable=true)
+public static List<Opportunity> getMyOpportunities() {
+
+    Id currentUserId = UserInfo.getUserId();
+
+    return [
+
+        SELECT Id,
+               Name,
+               AccountId,
+               Account.Name,
+               StageName,
+               CloseDate,
+               Amount,
+               Discount_Percent__c,
+               OwnerId,
+               Owner.Name,
+               CreatedById,
+               CreatedDate,
+               LastModifiedById,
+               LastModifiedDate
+
+        FROM Opportunity
+
+        WHERE CreatedById = :currentUserId
+
+        WITH USER_MODE
+
+        ORDER BY CreatedDate DESC
+
+        LIMIT 200
+    ];
+}
+
+
+// ==========================================
+// VALIDATION CREATE
+// ==========================================
+
+private static void validateOpportunityInputs(
+    Id accountId,
+    String opportunityName,
+    String stageName,
+    String closeDate
+) {
+
+    if (accountId == null) {
+        throwException('Account ID is required');
     }
 
+    validateOpportunityFields(
+        opportunityName,
+        stageName,
+        closeDate
+    );
+}
 
-    // ==========================================
-    // DELETE OPPORTUNITY
-    // ==========================================
 
-    @AuraEnabled
-    public static void deleteOpportunity(
-        Id opportunityId
-    ) {
+// ==========================================
+// VALIDATION UPDATE
+// ==========================================
 
-        if (opportunityId == null) {
-            throwException('Opportunity ID is required');
-        }
+private static void validateOpportunityFields(
+    String opportunityName,
+    String stageName,
+    String closeDate
+) {
 
-        Opportunity opp = getOpportunityById(opportunityId);
-
-        // Secure deletion: CRUD + FLS
-        Database.delete(
-            opp,
-            AccessLevel.USER_MODE
-        );
+    if (String.isBlank(opportunityName)) {
+        throwException('Opportunity Name is required');
     }
 
-
-    // ==========================================
-    // GET OPPORTUNITY BY ID
-    // ==========================================
-
-    @AuraEnabled(cacheable=true)
-    public static Opportunity getOpportunityById(
-        Id opportunityId
-    ) {
-
-        if (opportunityId == null) {
-            throwException('Opportunity ID is required');
-        }
-
-        List<Opportunity> opportunities = [
-
-            SELECT Id,
-                   Name,
-                   AccountId,
-                   Account.Name,
-                   StageName,
-                   CloseDate,
-                   Amount,
-                   OwnerId,
-                   Owner.Name,
-                   CreatedById,
-                   CreatedDate,
-                   LastModifiedById,
-                   LastModifiedDate
-
-            FROM Opportunity
-
-            WHERE Id = :opportunityId
-
-            WITH USER_MODE
-
-            LIMIT 1
-        ];
-
-        if (opportunities.isEmpty()) {
-            throwException('Opportunity not found');
-        }
-
-        return opportunities[0];
+    if (String.isBlank(stageName)) {
+        throwException('Stage Name is required');
     }
 
-
-    // ==========================================
-    // GET OPPORTUNITIES BY IDS
-    // ==========================================
-
-    @AuraEnabled(cacheable=true)
-    public static List<Opportunity> getOpportunitiesById(
-        List<Id> opportunityIds
-    ) {
-
-        if (
-            opportunityIds == null ||
-            opportunityIds.isEmpty()
-        ) {
-            return new List<Opportunity>();
-        }
-
-        return [
-
-            SELECT Id,
-                   Name,
-                   AccountId,
-                   Account.Name,
-                   StageName,
-                   CloseDate,
-                   Amount,
-                   OwnerId,
-                   Owner.Name,
-                   CreatedById,
-                   CreatedDate,
-                   LastModifiedDate
-
-            FROM Opportunity
-
-            WHERE Id IN :opportunityIds
-
-            WITH USER_MODE
-
-            ORDER BY LastModifiedDate DESC
-        ];
+    if (String.isBlank(closeDate)) {
+        throwException('Close Date is required');
     }
 
+    parseDate(closeDate);
+}
 
-    // ==========================================
-    // GET MY OPPORTUNITIES
-    // OPPORTUNITIES CREATED BY CURRENT USER
-    // ==========================================
 
-    @AuraEnabled(cacheable=true)
-    public static List<Opportunity> getMyOpportunities() {
+// ==========================================
+// DATE PARSER
+// ==========================================
 
-        Id currentUserId = UserInfo.getUserId();
+private static Date parseDate(String dateValue) {
 
-        return [
+    try {
 
-            SELECT Id,
-                   Name,
-                   AccountId,
-                   Account.Name,
-                   StageName,
-                   CloseDate,
-                   Amount,
-                   OwnerId,
-                   Owner.Name,
-                   CreatedById,
-                   CreatedDate,
-                   LastModifiedById,
-                   LastModifiedDate
+        return Date.valueOf(dateValue);
 
-            FROM Opportunity
+    } catch (Exception e) {
 
-            WHERE CreatedById = :currentUserId
+        throwException('Invalid date format');
 
-            WITH USER_MODE
-
-            ORDER BY CreatedDate DESC
-
-            LIMIT 200
-        ];
+        return null;
     }
+}
 
 
-    // ==========================================
-    // VALIDATION CREATE
-    // ==========================================
+// ==========================================
+// EXCEPTION HANDLER
+// ==========================================
 
-    private static void validateOpportunityInputs(
-        Id accountId,
-        String opportunityName,
-        String stageName,
-        String closeDate
-    ) {
+private static void throwException(String message) {
 
-        if (accountId == null) {
-            throwException('Account ID is required');
-        }
+    AuraHandledException ex =
+        new AuraHandledException(message);
 
-        validateOpportunityFields(
-            opportunityName,
-            stageName,
-            closeDate
-        );
-    }
+    ex.setMessage(message);
 
-
-    // ==========================================
-    // VALIDATION UPDATE
-    // ==========================================
-
-    private static void validateOpportunityFields(
-        String opportunityName,
-        String stageName,
-        String closeDate
-    ) {
-
-        if (String.isBlank(opportunityName)) {
-            throwException('Opportunity Name is required');
-        }
-
-        if (String.isBlank(stageName)) {
-            throwException('Stage Name is required');
-        }
-
-        if (String.isBlank(closeDate)) {
-            throwException('Close Date is required');
-        }
-
-        parseDate(closeDate);
-    }
-
-
-    // ==========================================
-    // DATE PARSER
-    // ==========================================
-
-    private static Date parseDate(String dateValue) {
-
-        try {
-
-            return Date.valueOf(dateValue);
-
-        } catch (Exception e) {
-
-            throwException('Invalid date format');
-
-            return null;
-        }
-    }
-
-
-    // ==========================================
-    // EXCEPTION HANDLER
-    // ==========================================
-
-    private static void throwException(String message) {
-
-        AuraHandledException ex =
-            new AuraHandledException(message);
-
-        ex.setMessage(message);
-
-        throw ex;
-    }
-
+    throw ex;
+}
 }

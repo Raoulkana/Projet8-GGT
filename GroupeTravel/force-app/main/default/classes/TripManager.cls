@@ -9,17 +9,29 @@ public with sharing class TripManager {
         String name,
         Date startDate,
         Date endDate,
-        String description
+        String description,
+        Decimal discountPercent
     ) {
 
         validateCreate(accountId, name, startDate, endDate);
 
+        if (discountPercent == null) {
+            throw new TripException('Discount Percent is required');
+        }
+
+        if (discountPercent < 0 || discountPercent > 100) {
+            throw new TripException(
+                'Discount Percent must be between 0 and 100'
+            );
+        }
+
         Trip__c trip = new Trip__c(
             Account__c = accountId,
-            Name = name,
+            Trip_Title__c = name,
             Start_Date__c = startDate,
             End_Date__c = endDate,
-            Description__c = description
+            Description__c = description,
+            Discount_Percent__c = discountPercent
         );
 
         Database.insert(trip, AccessLevel.USER_MODE);
@@ -47,7 +59,7 @@ public with sharing class TripManager {
 
         Trip__c trip = getTripById(tripId);
 
-        trip.Name = name;
+        trip.Trip_Title__c = name;
         trip.Start_Date__c = startDate;
         trip.End_Date__c = endDate;
         trip.Description__c = description;
@@ -83,9 +95,14 @@ public with sharing class TripManager {
         }
 
         List<Trip__c> trips = [
-            SELECT Id, Name, Account__c,
-                   Start_Date__c, End_Date__c,
-                   Description__c
+            SELECT Id,
+                   Name,
+                   Trip_Title__c,
+                   Account__c,
+                   Start_Date__c,
+                   End_Date__c,
+                   Description__c,
+                   Discount_Percent__c
             FROM Trip__c
             WHERE Id = :tripId
             WITH USER_MODE
@@ -110,9 +127,14 @@ public with sharing class TripManager {
         }
 
         return [
-            SELECT Id, Name, Account__c,
-                   Start_Date__c, End_Date__c,
-                   Description__c
+            SELECT Id,
+                   Name,
+                   Trip_Title__c,
+                   Account__c,
+                   Start_Date__c,
+                   End_Date__c,
+                   Description__c,
+                   Discount_Percent__c
             FROM Trip__c
             WHERE Id IN :tripIds
             WITH USER_MODE
@@ -126,9 +148,14 @@ public with sharing class TripManager {
     public static List<Trip__c> getAllTrips() {
 
         return [
-            SELECT Id, Name, Account__c,
-                   Start_Date__c, End_Date__c,
-                   Description__c
+            SELECT Id,
+                   Name,
+                   Trip_Title__c,
+                   Account__c,
+                   Start_Date__c,
+                   End_Date__c,
+                   Description__c,
+                   Discount_Percent__c
             FROM Trip__c
             WITH USER_MODE
             ORDER BY CreatedDate DESC
@@ -162,7 +189,7 @@ public with sharing class TripManager {
     ) {
 
         if (String.isBlank(name)) {
-            throw new TripException('Trip Name is required');
+            throw new TripException('Trip Title is required');
         }
 
         if (startDate == null) {
