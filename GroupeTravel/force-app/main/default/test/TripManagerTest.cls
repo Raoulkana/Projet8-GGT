@@ -1,8 +1,10 @@
 @IsTest
 private class TripManagerTest {
+
     // =========================================
     // TEST DATA
     // =========================================
+    @TestSetup
     static void setupTestData() {
 
         Account acc = new Account(
