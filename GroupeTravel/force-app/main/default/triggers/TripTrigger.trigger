@@ -1,7 +1,16 @@
 trigger TripTrigger on Trip__c (before insert, before update) {
+if (Trigger.isBefore && Trigger.isInsert) {
 
-    if (Trigger.isBefore) {
+    TripTriggerHandler.beforeInsert(Trigger.new);
 
-        TripTriggerHandler.handleDateValidation(Trigger.new);
-    }
+}
+
+if (Trigger.isBefore && Trigger.isUpdate) {
+
+    TripTriggerHandler.beforeUpdate(
+        Trigger.new,
+        Trigger.oldMap
+    );
+
+}
 }

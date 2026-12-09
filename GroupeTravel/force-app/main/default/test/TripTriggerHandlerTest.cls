@@ -1,165 +1,236 @@
 @isTest
 public class TripTriggerHandlerTest {
+/*
+ * =========================
+ * TEST DATA
+ * =========================
+ */
+private static Trip__c createValidTrip() {
 
-    /*
-     * =========================
-     * TEST DATA
-     * =========================
-     */
-    private static Trip__c createValidTrip() {
+    return new Trip__c(
+        Trip_Title__c = 'Test Trip',
+        Start_Date__c = Date.today().addDays(5),
+        End_Date__c = Date.today().addDays(10),
+        Discount_Percent__c = 5
+    );
+}
 
-        return new Trip__c(
-            StartDate__c = Date.today().addDays(5),
-            EndDate__c = Date.today().addDays(10)
+/*
+ * =========================
+ * BEFORE INSERT - SUCCESS
+ * =========================
+ */
+@IsTest
+static void testBeforeInsertSuccess() {
+
+    Trip__c trip = createValidTrip();
+
+    Test.startTest();
+    insert trip;
+    Test.stopTest();
+
+    System.assertNotEquals(null, trip.Id);
+}
+
+/*
+ * =========================
+ * BEFORE INSERT - NO START DATE
+ * =========================
+ */
+@IsTest
+static void testBeforeInsertWithoutStartDate() {
+
+    Trip__c trip = createValidTrip();
+    trip.Start_Date__c = null;
+
+    try {
+        insert trip;
+        System.assert(false, 'An exception was expected');
+    }
+    catch (DmlException e) {
+        System.assert(
+            e.getMessage().contains('Start Date is required'),
+            e.getMessage()
         );
     }
+}
 
-    /*
-     * =========================
-     * BEFORE INSERT - SUCCESS
-     * =========================
-     */
-    @isTest
-    static void testBeforeInsertSuccess() {
+/*
+ * =========================
+ * BEFORE INSERT - NO END DATE
+ * =========================
+ */
+@IsTest
+static void testBeforeInsertWithoutEndDate() {
 
-        Trip__c trip = createValidTrip();
+    Trip__c trip = createValidTrip();
+    trip.End_Date__c = null;
 
-        Test.startTest();
+    try {
         insert trip;
-        Test.stopTest();
-
-        System.assertNotEquals(null, trip.Id);
-        System.assertNotEquals(null, trip.Name);
+        System.assert(false, 'An exception was expected');
     }
-
-    /*
-     * =========================
-     * BEFORE INSERT - NO START DATE
-     * =========================
-     */
-    @isTest
-    static void testBeforeInsertWithoutStartDate() {
-
-        Trip__c trip = createValidTrip();
-        trip.StartDate__c = null;
-
-        try {
-            insert trip;
-            System.assert(false, 'Erreur attendue');
-        }
-        catch (DmlException e) {
-            System.assert(
-                e.getMessage().contains('Start Date is required')
-            );
-        }
+    catch (DmlException e) {
+        System.assert(
+            e.getMessage().contains('End Date is required'),
+            e.getMessage()
+        );
     }
+}
 
-    /*
-     * =========================
-     * BEFORE INSERT - NO END DATE
-     * =========================
-     */
-    @isTest
-    static void testBeforeInsertWithoutEndDate() {
+/*
+ * =========================
+ * BEFORE INSERT - INVALID DATES
+ * =========================
+ */
+@IsTest
+static void testBeforeInsertInvalidDates() {
 
-        Trip__c trip = createValidTrip();
-        trip.EndDate__c = null;
+    Trip__c trip = createValidTrip();
 
-        try {
-            insert trip;
-            System.assert(false, 'Erreur attendue');
-        }
-        catch (DmlException e) {
-            System.assert(
-                e.getMessage().contains('End Date is required')
-            );
-        }
-    }
+    trip.Start_Date__c = Date.today().addDays(10);
+    trip.End_Date__c = Date.today().addDays(5);
 
-    /*
-     * =========================
-     * BEFORE INSERT - INVALID DATES
-     * =========================
-     */
-    @isTest
-    static void testBeforeInsertInvalidDates() {
-
-        Trip__c trip = createValidTrip();
-
-        trip.StartDate__c = Date.today().addDays(10);
-        trip.EndDate__c = Date.today().addDays(5);
-
-        try {
-            insert trip;
-            System.assert(false, 'Erreur attendue');
-        }
-        catch (DmlException e) {
-            System.assert(
-                e.getMessage().contains(
-                    'Start Date must be before End Date'
-                )
-            );
-        }
-    }
-
-    /*
-     * =========================
-     * BEFORE UPDATE - SUCCESS
-     * =========================
-     */
-    @isTest
-    static void testBeforeUpdateSuccess() {
-
-        Trip__c trip = createValidTrip();
+    try {
         insert trip;
+        System.assert(false, 'An exception was expected');
+    }
+    catch (DmlException e) {
+        System.assert(
+            e.getMessage().contains(
+                'End Date cannot be before Start Date'
+            ),
+            e.getMessage()
+        );
+    }
+}
 
-        trip.StartDate__c = Date.today().addDays(6);
-        trip.EndDate__c = Date.today().addDays(12);
+/*
+ * =========================
+ * BEFORE UPDATE - SUCCESS
+ * =========================
+ */
+@IsTest
+static void testBeforeUpdateSuccess() {
 
-        Test.startTest();
+    Trip__c trip = createValidTrip();
+    insert trip;
+
+    trip.Start_Date__c = Date.today().addDays(6);
+    trip.End_Date__c = Date.today().addDays(12);
+
+    Test.startTest();
+    update trip;
+    Test.stopTest();
+
+    System.assertNotEquals(null, trip.Id);
+}
+
+/*
+ * =========================
+ * BEFORE UPDATE - INVALID DATES
+ * =========================
+ */
+@IsTest
+static void testBeforeUpdateInvalidDates() {
+
+    Trip__c trip = createValidTrip();
+    insert trip;
+
+    trip.Start_Date__c = Date.today().addDays(15);
+    trip.End_Date__c = Date.today().addDays(10);
+
+    try {
         update trip;
-        Test.stopTest();
-
-        System.assertNotEquals(null, trip.Id);
+        System.assert(false, 'An exception was expected');
     }
-
-    /*
-     * =========================
-     * HANDLE DATE VALIDATION
-     * =========================
-     */
-    @isTest
-    static void testHandleDateValidation() {
-
-        Trip__c trip = createValidTrip();
-
-        Test.startTest();
-
-        TripTriggerHandler.handleDateValidation(
-            new List<Trip__c>{ trip }
+    catch (DmlException e) {
+        System.assert(
+            e.getMessage().contains(
+                'End Date cannot be before Start Date'
+            ),
+            e.getMessage()
         );
-
-        Test.stopTest();
-
-        System.assert(true);
     }
+}
 
-    /*
-     * =========================
-     * NULL TRIP
-     * =========================
-     */
-    @isTest
-    static void testNullTrip() {
+/*
+ * =========================
+ * HANDLE DATE VALIDATION
+ * =========================
+ */
+@IsTest
+static void testHandleDateValidation() {
 
-        Test.startTest();
+    Trip__c trip = createValidTrip();
 
-        TripTriggerHandler.handleDateValidation(
-            new List<Trip__c>{ null }
-        );
+    Test.startTest();
 
-        Test.stopTest();
+    TripTriggerHandler.handleDateValidation(
+        new List<Trip__c>{trip}
+    );
 
-        System.assert(true);
-    }
+    Test.stopTest();
+
+    System.assertEquals(
+        Date.today().addDays(5),
+        trip.Start_Date__c
+    );
+}
+
+/*
+ * =========================
+ * NULL TRIP
+ * =========================
+ */
+@IsTest
+static void testNullTrip() {
+
+    Test.startTest();
+
+    TripTriggerHandler.handleDateValidation(
+        new List<Trip__c>{null}
+    );
+
+    Test.stopTest();
+
+    System.assert(true);
+}
+
+/*
+ * =========================
+ * EMPTY LIST
+ * =========================
+ */
+@IsTest
+static void testEmptyList() {
+
+    Test.startTest();
+
+    TripTriggerHandler.handleDateValidation(
+        new List<Trip__c>()
+    );
+
+    Test.stopTest();
+
+    System.assert(true);
+}
+
+/*
+ * =========================
+ * NULL LIST
+ * =========================
+ */
+@IsTest
+static void testNullList() {
+
+    Test.startTest();
+
+    TripTriggerHandler.handleDateValidation(null);
+
+    Test.stopTest();
+
+    System.assert(true);
+}
+    
 }

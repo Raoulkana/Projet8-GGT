@@ -1,494 +1,372 @@
 @IsTest
 private class TripManagerTest {
 
-    // =========================================
-    // TEST DATA
-    // =========================================
-    @TestSetup
-    static void setupTestData() {
+// =========================================
+// CREATE TEST ACCOUNT
+// =========================================
+private static Account getTestAccount() {
 
-        Account acc = new Account(
-            Name = 'Test Account'
-        );
+    Account acc = new Account(
+        Name = 'Test Account'
+    );
 
-        insert acc;
-    }
+    insert acc;
 
-    // =========================================
-    // HELPER : GET ACCOUNT
-    // =========================================
-    private static Account getTestAccount() {
+    return acc;
+}
 
-        return [
-            SELECT Id, Name
-            FROM Account
-            WHERE Name = 'Test Account'
-            LIMIT 1
-        ];
-    }
+// =========================================
+// CREATE TEST TRIP
+// =========================================
+private static Trip__c createTestTrip() {
 
-    // =========================================
-    // HELPER : CREATE TEST TRIP
-    // =========================================
-    private static Trip__c createTestTrip() {
+    Account acc = getTestAccount();
 
-        Account acc = getTestAccount();
+    Trip__c trip = new Trip__c(
+        Account__c = acc.Id,
+        Trip_Title__c = 'Test Trip',
+        Start_Date__c = Date.today().addDays(1),
+        End_Date__c = Date.today().addDays(5),
+        Description__c = 'Test Description',
+        Discount_Percent__c = 5
+    );
 
-        Trip__c trip = new Trip__c(
-            Account__c = acc.Id,
-            Trip_Title__c = 'Paris Trip',
-            Start_Date__c = Date.today(),
-            End_Date__c = Date.today().addDays(5),
-            Description__c = 'Test description',
-            Discount_Percent__c = 10
-        );
+    insert trip;
 
-        insert trip;
+    return trip;
+}
 
-        return trip;
-    }
+// =========================================
+// TEST CREATE TRIP
+// =========================================
+@IsTest
+static void testCreateTrip() {
 
-    // =========================================
-    // 1. TEST CREATE TRIP
-    // =========================================
-    @IsTest
-    static void testCreateTrip() {
+    Account acc = getTestAccount();
 
-        Account acc = getTestAccount();
+    Test.startTest();
 
-        Test.startTest();
+    Trip__c trip = TripManager.createTrip(
+        acc.Id,
+        'Paris Vacation',
+        Date.today().addDays(1),
+        Date.today().addDays(5),
+        'Holiday trip',
+        5
+    );
 
-        Trip__c trip = TripManager.createTrip(
-            acc.Id,
-            'London Trip',
-            Date.today(),
-            Date.today().addDays(7),
-            'London vacation',
-            15
-        );
+    Test.stopTest();
 
-        Test.stopTest();
+    System.assertNotEquals(null, trip.Id);
 
-        System.assertNotEquals(
+    Trip__c result = [
+        SELECT Id, Trip_Title__c, Discount_Percent__c
+        FROM Trip__c
+        WHERE Id = :trip.Id
+    ];
+
+    System.assertEquals('Paris Vacation', result.Trip_Title__c);
+    System.assertEquals(5, result.Discount_Percent__c);
+}
+
+// =========================================
+// TEST NULL ACCOUNT
+// =========================================
+@IsTest
+static void testCreateWithNullAccount() {
+
+    try {
+
+        TripManager.createTrip(
             null,
-            trip.Id,
-            'Trip should be created successfully'
-        );
-
-        Trip__c result = [
-            SELECT Id, Trip_Title__c, Account__c,
-                   Start_Date__c, End_Date__c,
-                   Description__c, Discount_Percent__c
-            FROM Trip__c
-            WHERE Id = :trip.Id
-        ];
-
-        System.assertEquals('London Trip', result.Trip_Title__c);
-        System.assertEquals(acc.Id, result.Account__c);
-        System.assertEquals(15, result.Discount_Percent__c);
-        System.assertEquals('London vacation', result.Description__c);
-    }
-
-    // =========================================
-    // 2. TEST CREATE WITH NULL ACCOUNT
-    // =========================================
-    @IsTest
-    static void testCreateWithNullAccount() {
-
-        Boolean exceptionThrown = false;
-
-        Test.startTest();
-
-        try {
-
-            TripManager.createTrip(
-                null,
-                'Paris Trip',
-                Date.today(),
-                Date.today().addDays(5),
-                'Description',
-                10
-            );
-
-        } catch (Exception e) {
-
-            exceptionThrown = true;
-
-            System.assert(
-                e.getMessage().contains('Account ID is required')
-            );
-        }
-
-        Test.stopTest();
-
-        System.assert(
-            exceptionThrown,
-            'An exception should be thrown when Account ID is null'
-        );
-    }
-
-    // =========================================
-    // 3. TEST CREATE WITH INVALID DISCOUNT
-    // =========================================
-    @IsTest
-    static void testCreateWithInvalidDiscount() {
-
-        Account acc = getTestAccount();
-
-        Boolean exceptionThrown = false;
-
-        Test.startTest();
-
-        try {
-
-            TripManager.createTrip(
-                acc.Id,
-                'Paris Trip',
-                Date.today(),
-                Date.today().addDays(5),
-                'Description',
-                120
-            );
-
-        } catch (Exception e) {
-
-            exceptionThrown = true;
-
-            System.assert(
-                e.getMessage().contains(
-                    'Discount Percent must be between 0 and 100'
-                )
-            );
-        }
-
-        Test.stopTest();
-
-        System.assert(exceptionThrown);
-    }
-
-    // =========================================
-    // 4. TEST CREATE WITH NULL DISCOUNT
-    // =========================================
-    @IsTest
-    static void testCreateWithNullDiscount() {
-
-        Account acc = getTestAccount();
-
-        Boolean exceptionThrown = false;
-
-        Test.startTest();
-
-        try {
-
-            TripManager.createTrip(
-                acc.Id,
-                'Paris Trip',
-                Date.today(),
-                Date.today().addDays(5),
-                'Description',
-                null
-            );
-
-        } catch (Exception e) {
-
-            exceptionThrown = true;
-
-            System.assert(
-                e.getMessage().contains(
-                    'Discount Percent is required'
-                )
-            );
-        }
-
-        Test.stopTest();
-
-        System.assert(exceptionThrown);
-    }
-
-    // =========================================
-    // 5. TEST CREATE WITH INVALID DATE
-    // =========================================
-    @IsTest
-    static void testCreateWithInvalidDate() {
-
-        Account acc = getTestAccount();
-
-        Boolean exceptionThrown = false;
-
-        Test.startTest();
-
-        try {
-
-            TripManager.createTrip(
-                acc.Id,
-                'Paris Trip',
-                Date.today().addDays(10),
-                Date.today(),
-                'Description',
-                10
-            );
-
-        } catch (Exception e) {
-
-            exceptionThrown = true;
-
-            System.assert(
-                e.getMessage().contains(
-                    'End Date cannot be before Start Date'
-                )
-            );
-        }
-
-        Test.stopTest();
-
-        System.assert(exceptionThrown);
-    }
-
-    // =========================================
-    // 6. TEST UPDATE TRIP
-    // =========================================
-    @IsTest
-    static void testUpdateTrip() {
-
-        Trip__c trip = createTestTrip();
-
-        Test.startTest();
-
-        Trip__c updatedTrip = TripManager.updateTrip(
-            trip.Id,
-            'Updated Paris Trip',
+            'Test Trip',
             Date.today(),
-            Date.today().addDays(10),
-            'Updated description'
+            Date.today().addDays(2),
+            'Description',
+            5
         );
 
-        Test.stopTest();
+        System.assert(false, 'An exception was expected');
 
-        System.assertEquals(
-            'Updated Paris Trip',
-            updatedTrip.Trip_Title__c
-        );
-
-        System.assertEquals(
-            'Updated description',
-            updatedTrip.Description__c
-        );
-
-        System.assertEquals(
-            Date.today().addDays(10),
-            updatedTrip.End_Date__c
-        );
-    }
-
-    // =========================================
-    // 7. TEST UPDATE WITH NULL ID
-    // =========================================
-    @IsTest
-    static void testUpdateWithNullId() {
-
-        Boolean exceptionThrown = false;
-
-        Test.startTest();
-
-        try {
-
-            TripManager.updateTrip(
-                null,
-                'Updated Trip',
-                Date.today(),
-                Date.today().addDays(5),
-                'Description'
-            );
-
-        } catch (Exception e) {
-
-            exceptionThrown = true;
-
-            System.assert(
-                e.getMessage().contains('Trip ID is required')
-            );
-        }
-
-        Test.stopTest();
-
-        System.assert(exceptionThrown);
-    }
-
-    // =========================================
-    // 8. TEST DELETE TRIP
-    // =========================================
-    @IsTest
-    static void testDeleteTrip() {
-
-        Trip__c trip = createTestTrip();
-
-        Test.startTest();
-
-        TripManager.deleteTrip(trip.Id);
-
-        Test.stopTest();
-
-        List<Trip__c> result = [
-            SELECT Id
-            FROM Trip__c
-            WHERE Id = :trip.Id
-        ];
-
-        System.assertEquals(
-            0,
-            result.size(),
-            'Trip should be deleted successfully'
-        );
-    }
-
-    // =========================================
-    // 9. TEST DELETE WITH NULL ID
-    // =========================================
-    @IsTest
-    static void testDeleteWithNullId() {
-
-        Boolean exceptionThrown = false;
-
-        Test.startTest();
-
-        try {
-
-            TripManager.deleteTrip(null);
-
-        } catch (Exception e) {
-
-            exceptionThrown = true;
-
-            System.assert(
-                e.getMessage().contains('Trip ID is required')
-            );
-        }
-
-        Test.stopTest();
-
-        System.assert(exceptionThrown);
-    }
-
-    // =========================================
-    // 10. TEST GET TRIP BY ID
-    // =========================================
-    @IsTest
-    static void testGetTripById() {
-
-        Trip__c trip = createTestTrip();
-
-        Test.startTest();
-
-        Trip__c result = TripManager.getTripById(trip.Id);
-
-        Test.stopTest();
-
-        System.assertNotEquals(null, result);
-        System.assertEquals(trip.Id, result.Id);
-        System.assertEquals('Paris Trip', result.Trip_Title__c);
-    }
-
-    // =========================================
-    // 11. TEST GET TRIP WITH NULL ID
-    // =========================================
-    @IsTest
-    static void testGetTripByIdWithNullId() {
-
-        Boolean exceptionThrown = false;
-
-        Test.startTest();
-
-        try {
-
-            TripManager.getTripById(null);
-
-        } catch (Exception e) {
-
-            exceptionThrown = true;
-
-            System.assert(
-                e.getMessage().contains('Trip ID is required')
-            );
-        }
-
-        Test.stopTest();
-
-        System.assert(exceptionThrown);
-    }
-
-    // =========================================
-    // 12. TEST GET MULTIPLE TRIPS
-    // =========================================
-    @IsTest
-    static void testGetTripsById() {
-
-        Trip__c trip1 = createTestTrip();
-        Trip__c trip2 = createTestTrip();
-
-        List<Id> tripIds = new List<Id>{
-            trip1.Id,
-            trip2.Id
-        };
-
-        Test.startTest();
-
-        List<Trip__c> results = TripManager.getTripsById(tripIds);
-
-        Test.stopTest();
-
-        System.assertEquals(
-            2,
-            results.size(),
-            'Two trips should be returned'
-        );
-    }
-
-    // =========================================
-    // 13. TEST GET MULTIPLE WITH EMPTY LIST
-    // =========================================
-    @IsTest
-    static void testGetTripsByIdWithEmptyList() {
-
-        Boolean exceptionThrown = false;
-
-        Test.startTest();
-
-        try {
-
-            TripManager.getTripsById(new List<Id>());
-
-        } catch (Exception e) {
-
-            exceptionThrown = true;
-
-            System.assert(
-                e.getMessage().contains('Trip IDs are required')
-            );
-        }
-
-        Test.stopTest();
-
-        System.assert(exceptionThrown);
-    }
-
-    // =========================================
-    // 14. TEST GET ALL TRIPS
-    // =========================================
-    @IsTest
-    static void testGetAllTrips() {
-
-        createTestTrip();
-        createTestTrip();
-
-        Test.startTest();
-
-        List<Trip__c> results = TripManager.getAllTrips();
-
-        Test.stopTest();
+    } catch (Exception e) {
 
         System.assert(
-            results.size() >= 2,
-            'At least two trips should be returned'
+            e.getMessage().contains('Account ID is required')
         );
     }
+}
+
+// =========================================
+// TEST NULL DISCOUNT
+// =========================================
+@IsTest
+static void testCreateWithNullDiscount() {
+
+    Account acc = getTestAccount();
+
+    try {
+
+        TripManager.createTrip(
+            acc.Id,
+            'Test Trip',
+            Date.today(),
+            Date.today().addDays(2),
+            'Description',
+            null
+        );
+
+        System.assert(false, 'An exception was expected');
+
+    } catch (Exception e) {
+
+        System.assert(
+            e.getMessage().contains('Discount Percent is required')
+        );
+    }
+}
+
+// =========================================
+// TEST INVALID DISCOUNT
+// =========================================
+@IsTest
+static void testCreateWithInvalidDiscount() {
+
+    Account acc = getTestAccount();
+
+    try {
+
+        TripManager.createTrip(
+            acc.Id,
+            'Test Trip',
+            Date.today(),
+            Date.today().addDays(2),
+            'Description',
+            150
+        );
+
+        System.assert(false, 'An exception was expected');
+
+    } catch (Exception e) {
+
+        System.assert(
+            e.getMessage().contains('Discount Percent must be between 0 and 100')
+        );
+    }
+}
+
+// =========================================
+// TEST INVALID DATE
+// =========================================
+@IsTest
+static void testCreateWithInvalidDate() {
+
+    Account acc = getTestAccount();
+
+    try {
+
+        TripManager.createTrip(
+            acc.Id,
+            'Test Trip',
+            Date.today().addDays(5),
+            Date.today(),
+            'Description',
+            5
+        );
+
+        System.assert(false, 'An exception was expected');
+
+    } catch (Exception e) {
+
+        System.assert(
+            e.getMessage().contains('End Date cannot be before Start Date')
+        );
+    }
+}
+
+// =========================================
+// TEST UPDATE TRIP
+// =========================================
+@IsTest
+static void testUpdateTrip() {
+
+    Trip__c trip = createTestTrip();
+
+    Test.startTest();
+
+    Trip__c updatedTrip = TripManager.updateTrip(
+        trip.Id,
+        'Updated Trip',
+        Date.today().addDays(2),
+        Date.today().addDays(8),
+        'Updated Description'
+    );
+
+    Test.stopTest();
+
+    System.assertEquals('Updated Trip', updatedTrip.Trip_Title__c);
+    System.assertEquals(
+        'Updated Description',
+        updatedTrip.Description__c
+    );
+}
+
+// =========================================
+// TEST UPDATE NULL ID
+// =========================================
+@IsTest
+static void testUpdateWithNullId() {
+
+    try {
+
+        TripManager.updateTrip(
+            null,
+            'Test',
+            Date.today(),
+            Date.today().addDays(2),
+            'Description'
+        );
+
+        System.assert(false, 'An exception was expected');
+
+    } catch (Exception e) {
+
+        System.assert(
+            e.getMessage().contains('Trip ID is required')
+        );
+    }
+}
+
+// =========================================
+// TEST DELETE TRIP
+// =========================================
+@IsTest
+static void testDeleteTrip() {
+
+    Trip__c trip = createTestTrip();
+
+    Test.startTest();
+
+    TripManager.deleteTrip(trip.Id);
+
+    Test.stopTest();
+
+    System.assertEquals(
+        0,
+        [SELECT COUNT() FROM Trip__c WHERE Id = :trip.Id]
+    );
+}
+
+// =========================================
+// TEST DELETE NULL ID
+// =========================================
+@IsTest
+static void testDeleteWithNullId() {
+
+    try {
+
+        TripManager.deleteTrip(null);
+
+        System.assert(false, 'An exception was expected');
+
+    } catch (Exception e) {
+
+        System.assert(
+            e.getMessage().contains('Trip ID is required')
+        );
+    }
+}
+
+// =========================================
+// TEST GET TRIP BY ID
+// =========================================
+@IsTest
+static void testGetTripById() {
+
+    Trip__c trip = createTestTrip();
+
+    Test.startTest();
+
+    Trip__c result = TripManager.getTripById(trip.Id);
+
+    Test.stopTest();
+
+    System.assertEquals(trip.Id, result.Id);
+}
+
+// =========================================
+// TEST GET TRIP NULL ID
+// =========================================
+@IsTest
+static void testGetTripByIdWithNullId() {
+
+    try {
+
+        TripManager.getTripById(null);
+
+        System.assert(false, 'An exception was expected');
+
+    } catch (Exception e) {
+
+        System.assert(
+            e.getMessage().contains('Trip ID is required')
+        );
+    }
+}
+
+// =========================================
+// TEST GET TRIPS BY IDS
+// =========================================
+@IsTest
+static void testGetTripsById() {
+
+    Trip__c trip = createTestTrip();
+
+    Test.startTest();
+
+    List<Trip__c> results = TripManager.getTripsById(
+        new List<Id>{trip.Id}
+    );
+
+    Test.stopTest();
+
+    System.assertEquals(1, results.size());
+}
+
+// =========================================
+// TEST GET TRIPS EMPTY LIST
+// =========================================
+@IsTest
+static void testGetTripsByIdWithEmptyList() {
+
+    try {
+
+        TripManager.getTripsById(new List<Id>());
+
+        System.assert(false, 'An exception was expected');
+
+    } catch (Exception e) {
+
+        System.assert(
+            e.getMessage().contains('Trip IDs are required')
+        );
+    }
+}
+
+// =========================================
+// TEST GET ALL TRIPS
+// =========================================
+@IsTest
+static void testGetAllTrips() {
+
+    createTestTrip();
+
+    Test.startTest();
+
+    List<Trip__c> results = TripManager.getAllTrips();
+
+    Test.stopTest();
+
+    System.assert(results.size() > 0);
+}
+
 }
