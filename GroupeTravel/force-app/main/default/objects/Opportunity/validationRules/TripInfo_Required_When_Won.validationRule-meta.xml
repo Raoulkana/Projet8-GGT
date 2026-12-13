@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>TripInfo_Required_When_Won</fullName>
+    <active>true</active>
+    <description>Destination, dates et nombre de participants obligatoires pour passer à Closed Won (nécessaires à la création du Trip).</description>
+    <errorConditionFormula>AND(
+    ISPICKVAL(StageName, &apos;Closed Won&apos;),
+    OR(
+        ISBLANK(Destination__c),
+        ISBLANK(StartDate__c),
+        ISBLANK(EndDate__c),
+        ISBLANK(NumberOfParticipant__c)
+    )
+)</errorConditionFormula>
+    <errorMessage>Destination, dates de début et de fin et nombre de participants sont obligatoires pour passer l&apos;opportunité à Closed Won.</errorMessage>
+</ValidationRule>

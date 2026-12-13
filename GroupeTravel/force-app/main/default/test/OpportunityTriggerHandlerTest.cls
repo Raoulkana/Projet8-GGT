@@ -13,7 +13,8 @@ private class OpportunityTriggerHandlerTest {
             Destination__c = 'France',
             StartDate__c = Date.today().addDays(10),
             EndDate__c = Date.today().addDays(20),
-            NumberOfParticipant__c = 10
+            NumberOfParticipant__c = 10,
+            Discount_Percent__c = 5
         );
         insert opp;
         return opp;
@@ -78,6 +79,19 @@ private class OpportunityTriggerHandlerTest {
             System.assert(false, 'La règle de validation devait bloquer la sauvegarde');
         } catch (DmlException e) {
             System.assert(e.getMessage().contains('postérieure'), e.getMessage());
+        }
+    }
+
+    @IsTest
+    static void validationRuleRequiresTripInfoWhenWon() {
+        Opportunity opp = createOpportunity();
+        opp.Destination__c = null;
+        opp.StageName = 'Closed Won';
+        try {
+            update opp;
+            System.assert(false, 'La règle de validation devait bloquer la sauvegarde');
+        } catch (DmlException e) {
+            System.assert(e.getMessage().contains('obligatoires'), e.getMessage());
         }
     }
 }

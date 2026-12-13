@@ -26,6 +26,11 @@ private class GlobalSearchManagerTest {
     @isTest
     static void testSearchAccount() {
 
+        // SOSL ne retourne rien dans un test sans résultats fixés
+        Test.setFixedSearchResults(new List<Id>{
+            [SELECT Id FROM Account WHERE Name = 'Global Travel Paris' LIMIT 1].Id
+        });
+
         Test.startTest();
 
         List<List<SObject>> results =
@@ -52,6 +57,11 @@ private class GlobalSearchManagerTest {
     // Test de recherche d'un voyage
     @isTest
     static void testSearchTrip() {
+
+        // SOSL ne retourne rien dans un test sans résultats fixés
+        Test.setFixedSearchResults(new List<Id>{
+            [SELECT Id FROM Trip__c LIMIT 1].Id
+        });
 
         Test.startTest();
 
