@@ -1,3 +1,5 @@
+@IsTest
+private class ContractManagerTest {
 @TestSetup
 static void setupTestData() {
     Account testAccount = new Account(
@@ -414,4 +416,5 @@ static void testGetContractNotFound() {
     Test.stopTest();
 
     System.assertEquals(null, result);
+}
 }

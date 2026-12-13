@@ -12,10 +12,14 @@ private class GlobalSearchManagerTest {
         insert acc;
 
         // Création d'un voyage
-        Trip__c trip = new Trip__c(
-            Name = 'Voyage Paris'
-        );
-        insert trip;
+       Trip__c trip = new Trip__c(
+    StartDate__c = Date.today().addDays(10),
+    EndDate__c = Date.today().addDays(20),
+    Status__c = 'A venir',
+    Destination__c = 'France',
+    NumberOfParticipant__c = 10
+          );
+          insert trip;
     }
 
     // Test de recherche d'un compte
@@ -67,9 +71,9 @@ private class GlobalSearchManagerTest {
         Trip__c trip = (Trip__c) results[1][0];
 
         System.assertEquals(
-            'Voyage Paris',
-            trip.Name
-        );
+             'France',
+             trip.Destination__c
+            );
     }
 
     // Test avec un mot-clé vide
