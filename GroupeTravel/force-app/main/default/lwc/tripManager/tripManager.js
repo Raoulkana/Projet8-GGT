@@ -3,14 +3,19 @@ import { LightningElement, track } from 'lwc';
 import createTrip from '@salesforce/apex/TripManager.createTrip';
 import deleteTrip from '@salesforce/apex/TripManager.deleteTrip';
 
+/**
+ * Création / suppression d'un voyage de groupe (Trip__c).
+ * Modèle : Trip Name (auto-numéro), Status, Destination, dates de début et de fin,
+ * nombre de participants, coût total.
+ */
 export default class TripManager extends LightningElement {
 
     @track accountId;
-    @track tripName = '';
+    @track destination = '';
     @track startDate;
     @track endDate;
-    @track description = '';
-    @track discountPercent = 0;
+    @track numberOfParticipants;
+    @track totalCost;
 
     @track message;
     @track error;
@@ -27,24 +32,9 @@ export default class TripManager extends LightningElement {
         this.accountId = event.detail.recordId;
     }
 
-    handleNameChange(event) {
-        this.tripName = event.target.value;
-    }
-
-    handleStartDateChange(event) {
-        this.startDate = event.target.value;
-    }
-
-    handleEndDateChange(event) {
-        this.endDate = event.target.value;
-    }
-
-    handleDiscountChange(event) {
-        this.discountPercent = event.target.value;
-    }
-
-    handleDescriptionChange(event) {
-        this.description = event.target.value;
+    // Les champs lightning-input portent un attribut name identique à la propriété
+    handleInputChange(event) {
+        this[event.target.name] = event.target.value;
     }
 
 
@@ -68,26 +58,34 @@ export default class TripManager extends LightningElement {
                 throw new Error('Veuillez sélectionner un compte.');
             }
 
-            if (!this.tripName.trim()) {
-                throw new Error('Veuillez saisir le nom du voyage.');
+            if (!this.destination || !this.destination.trim()) {
+                throw new Error('Veuillez saisir la destination.');
             }
 
             if (!this.startDate || !this.endDate) {
                 throw new Error('Veuillez renseigner les dates.');
             }
 
-            if (this.endDate < this.startDate) {
+            if (this.endDate <= this.startDate) {
                 throw new Error(
-                    'La date de fin doit être après la date de début.'
+                    'La date de fin doit être postérieure à la date de début.'
                 );
             }
 
-            const discount = Number(this.discountPercent);
+            const participants = Number(this.numberOfParticipants);
 
-            if (!Number.isFinite(discount) || discount < 0 || discount > 100) {
+            if (!Number.isInteger(participants) || participants <= 0) {
                 throw new Error(
-                    'La réduction doit être comprise entre 0 et 100.'
+                    'Le nombre de participants doit être un entier positif.'
                 );
+            }
+
+            const cost = this.totalCost === undefined || this.totalCost === ''
+                ? null
+                : Number(this.totalCost);
+
+            if (cost !== null && (!Number.isFinite(cost) || cost < 0)) {
+                throw new Error('Le coût total ne peut pas être négatif.');
             }
 
             this.isLoading = true;
@@ -96,11 +94,11 @@ export default class TripManager extends LightningElement {
             const result = await createTrip({
 
                 accountId: this.accountId,
-                name: this.tripName,
+                destination: this.destination,
                 startDate: this.startDate,
                 endDate: this.endDate,
-                description: this.description,
-                discountPercent: discount
+                numberOfParticipants: participants,
+                totalCost: cost
 
             });
 
@@ -108,19 +106,17 @@ export default class TripManager extends LightningElement {
             this.createdTripId = result.Id;
 
             this.message =
-                'Voyage créé avec succès : ' + result.Trip_Title__c;
+                'Voyage créé avec succès : ' + result.Name;
 
             // Réinitialisation du formulaire
-            this.tripName = '';
+            this.destination = '';
             this.startDate = null;
             this.endDate = null;
-            this.description = '';
-            this.discountPercent = 0;
+            this.numberOfParticipants = null;
+            this.totalCost = null;
             this.accountId = null;
 
         } catch (err) {
-
-            console.error('Erreur création voyage : ', err);
 
             this.error =
                 err.body?.message ||
@@ -150,6 +146,8 @@ export default class TripManager extends LightningElement {
                 throw new Error('Aucun voyage à supprimer.');
             }
 
+            this.isLoading = true;
+
             await deleteTrip({
                 tripId: this.createdTripId
             });
@@ -160,12 +158,14 @@ export default class TripManager extends LightningElement {
 
         } catch (err) {
 
-            console.error('Erreur suppression : ', err);
-
             this.error =
                 err.body?.message ||
                 err.message ||
                 'Erreur lors de la suppression.';
+
+        } finally {
+
+            this.isLoading = false;
 
         }
     }

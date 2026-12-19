@@ -1,4 +1,13 @@
+/**
+ * CRUD sécurisé sur l'objet Trip__c.
+ * Modèle : Trip Name (auto-numéro), Status__c, Destination__c, StartDate__c,
+ * EndDate__c, NumberOfParticipant__c, TotalCost__c, Account__c, Opportunity__c.
+ * Toutes les opérations s'exécutent en USER_MODE (droits CRUD/FLS de l'utilisateur).
+ */
 public with sharing class TripManager {
+
+    private static final String STATUS_UPCOMING = 'A venir';
+    private static final Integer MAX_TRIPS = 200;
 
     // =========================
     // CREATE TRIP
@@ -6,37 +15,32 @@ public with sharing class TripManager {
     @AuraEnabled
     public static Trip__c createTrip(
         Id accountId,
-        String name,
+        String destination,
         Date startDate,
         Date endDate,
-        String description,
-        Decimal discountPercent
+        Integer numberOfParticipants,
+        Decimal totalCost
     ) {
 
-        validateCreate(accountId, name, startDate, endDate);
-
-        if (discountPercent == null) {
-            throw new TripException('Discount Percent is required');
+        if (accountId == null) {
+            throw new TripException('Account ID is required');
         }
 
-        if (discountPercent < 0 || discountPercent > 100) {
-            throw new TripException(
-                'Discount Percent must be between 0 and 100'
-            );
-        }
+        validateCommon(destination, startDate, endDate, numberOfParticipants, totalCost);
 
         Trip__c trip = new Trip__c(
             Account__c = accountId,
-            Trip_Title__c = name,
-            Start_Date__c = startDate,
-            End_Date__c = endDate,
-            Description__c = description,
-            Discount_Percent__c = discountPercent
+            Status__c = STATUS_UPCOMING,
+            Destination__c = destination.trim(),
+            StartDate__c = startDate,
+            EndDate__c = endDate,
+            NumberOfParticipant__c = numberOfParticipants,
+            TotalCost__c = totalCost
         );
 
         Database.insert(trip, AccessLevel.USER_MODE);
 
-        return trip;
+        return getTripById(trip.Id);
     }
 
     // =========================
@@ -45,28 +49,35 @@ public with sharing class TripManager {
     @AuraEnabled
     public static Trip__c updateTrip(
         Id tripId,
-        String name,
+        String destination,
         Date startDate,
         Date endDate,
-        String description
+        Integer numberOfParticipants,
+        Decimal totalCost,
+        String status
     ) {
 
         if (tripId == null) {
             throw new TripException('Trip ID is required');
         }
 
-        validateCommon(name, startDate, endDate);
+        validateCommon(destination, startDate, endDate, numberOfParticipants, totalCost);
 
         Trip__c trip = getTripById(tripId);
 
-        trip.Trip_Title__c = name;
-        trip.Start_Date__c = startDate;
-        trip.End_Date__c = endDate;
-        trip.Description__c = description;
+        trip.Destination__c = destination.trim();
+        trip.StartDate__c = startDate;
+        trip.EndDate__c = endDate;
+        trip.NumberOfParticipant__c = numberOfParticipants;
+        trip.TotalCost__c = totalCost;
+
+        if (String.isNotBlank(status)) {
+            trip.Status__c = status;
+        }
 
         Database.update(trip, AccessLevel.USER_MODE);
 
-        return trip;
+        return getTripById(trip.Id);
     }
 
     // =========================
@@ -95,14 +106,8 @@ public with sharing class TripManager {
         }
 
         List<Trip__c> trips = [
-            SELECT Id,
-                   Name,
-                   Trip_Title__c,
-                   Account__c,
-                   Start_Date__c,
-                   End_Date__c,
-                   Description__c,
-                   Discount_Percent__c
+            SELECT Id, Name, Status__c, Destination__c, StartDate__c, EndDate__c,
+                   NumberOfParticipant__c, TotalCost__c, Account__c, Opportunity__c
             FROM Trip__c
             WHERE Id = :tripId
             WITH USER_MODE
@@ -127,69 +132,44 @@ public with sharing class TripManager {
         }
 
         return [
-            SELECT Id,
-                   Name,
-                   Trip_Title__c,
-                   Account__c,
-                   Start_Date__c,
-                   End_Date__c,
-                   Description__c,
-                   Discount_Percent__c
+            SELECT Id, Name, Status__c, Destination__c, StartDate__c, EndDate__c,
+                   NumberOfParticipant__c, TotalCost__c, Account__c, Opportunity__c
             FROM Trip__c
             WHERE Id IN :tripIds
             WITH USER_MODE
+            LIMIT :MAX_TRIPS
         ];
     }
 
     // =========================
-    // GET ALL TRIPS
+    // GET ALL TRIPS (limité pour respecter les governor limits)
     // =========================
     @AuraEnabled(cacheable=true)
     public static List<Trip__c> getAllTrips() {
 
         return [
-            SELECT Id,
-                   Name,
-                   Trip_Title__c,
-                   Account__c,
-                   Start_Date__c,
-                   End_Date__c,
-                   Description__c,
-                   Discount_Percent__c
+            SELECT Id, Name, Status__c, Destination__c, StartDate__c, EndDate__c,
+                   NumberOfParticipant__c, TotalCost__c, Account__c, Opportunity__c
             FROM Trip__c
             WITH USER_MODE
             ORDER BY CreatedDate DESC
+            LIMIT :MAX_TRIPS
         ];
     }
 
     // =========================
-    // VALIDATION CREATE
-    // =========================
-    private static void validateCreate(
-        Id accountId,
-        String name,
-        Date startDate,
-        Date endDate
-    ) {
-
-        if (accountId == null) {
-            throw new TripException('Account ID is required');
-        }
-
-        validateCommon(name, startDate, endDate);
-    }
-
-    // =========================
-    // COMMON VALIDATION
+    // VALIDATION COMMUNE
     // =========================
     private static void validateCommon(
-        String name,
+        String destination,
         Date startDate,
-        Date endDate
+        Date endDate,
+        Integer numberOfParticipants,
+        Decimal totalCost
     ) {
 
-        if (String.isBlank(name)) {
-            throw new TripException('Trip Title is required');
+        if (String.isBlank(destination)) {
+            throw new TripException('Destination is required');
         }
 
         if (startDate == null) {
@@ -200,10 +180,16 @@ public with sharing class TripManager {
             throw new TripException('End Date is required');
         }
 
-        if (endDate < startDate) {
-            throw new TripException(
-                'End Date cannot be before Start Date'
-            );
+        if (endDate <= startDate) {
+            throw new TripException('End Date must be after Start Date');
+        }
+
+        if (numberOfParticipants == null || numberOfParticipants <= 0) {
+            throw new TripException('Number of participants must be greater than 0');
+        }
+
+        if (totalCost != null && totalCost < 0) {
+            throw new TripException('Total Cost cannot be negative');
         }
     }
 }

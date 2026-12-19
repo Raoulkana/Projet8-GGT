@@ -3,9 +3,8 @@ private class TripTriggerHandlerTest {
 
     private static Trip__c buildTrip(Integer startOffset, Integer endOffset) {
         return new Trip__c(
-            Trip_Title__c = 'Test Trip',
-            Start_Date__c = Date.today().addDays(startOffset),
-            End_Date__c = Date.today().addDays(endOffset)
+            StartDate__c = Date.today().addDays(startOffset),
+            EndDate__c = Date.today().addDays(endOffset)
         );
     }
 
@@ -40,16 +39,16 @@ private class TripTriggerHandlerTest {
     static void updateValidDatesSucceeds() {
         Trip__c trip = buildTrip(5, 10);
         insert trip;
-        trip.End_Date__c = Date.today().addDays(12);
+        trip.EndDate__c = Date.today().addDays(12);
         update trip;
-        System.assertEquals(Date.today().addDays(12), [SELECT End_Date__c FROM Trip__c WHERE Id = :trip.Id].End_Date__c);
+        System.assertEquals(Date.today().addDays(12), [SELECT EndDate__c FROM Trip__c WHERE Id = :trip.Id].EndDate__c);
     }
 
     @IsTest
     static void updateEndBeforeStartFails() {
         Trip__c trip = buildTrip(5, 10);
         insert trip;
-        trip.End_Date__c = Date.today().addDays(1);
+        trip.EndDate__c = Date.today().addDays(1);
         try {
             update trip;
             System.assert(false, 'Une erreur était attendue');

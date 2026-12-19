@@ -30,17 +30,17 @@ private class OpportunityTriggerHandlerTest {
         Test.stopTest();
 
         List<Trip__c> trips = [
-            SELECT Trip_Title__c, Status__c, Destination__c, Start_Date__c, End_Date__c,
+            SELECT Name, Status__c, Destination__c, StartDate__c, EndDate__c,
                    NumberOfParticipant__c, TotalCost__c, Account__c
             FROM Trip__c
             WHERE Opportunity__c = :opp.Id
         ];
         System.assertEquals(1, trips.size());
-        System.assertEquals('Voyage Test', trips[0].Trip_Title__c);
+        System.assertNotEquals(null, trips[0].Name);
         System.assertEquals('A venir', trips[0].Status__c);
         System.assertEquals('France', trips[0].Destination__c);
-        System.assertEquals(opp.StartDate__c, trips[0].Start_Date__c);
-        System.assertEquals(opp.EndDate__c, trips[0].End_Date__c);
+        System.assertEquals(opp.StartDate__c, trips[0].StartDate__c);
+        System.assertEquals(opp.EndDate__c, trips[0].EndDate__c);
         System.assertEquals(10, trips[0].NumberOfParticipant__c);
         System.assertEquals(5000, trips[0].TotalCost__c);
         System.assertEquals(opp.AccountId, trips[0].Account__c);

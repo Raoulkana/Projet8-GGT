@@ -203,6 +203,47 @@
                         required>
                     </lightning-input>
 
+
+                    <!-- INFORMATIONS DU VOYAGE
+                         (obligatoires pour passer en Closed Won) -->
+
+                    <lightning-input
+                        class="slds-m-top_medium"
+                        label="Destination"
+                        name="destination"
+                        value={destination}
+                        onchange={handleInputChange}>
+                    </lightning-input>
+
+                    <lightning-input
+                        class="slds-m-top_medium"
+                        type="date"
+                        label="Date de début du voyage"
+                        name="startDate"
+                        value={startDate}
+                        onchange={handleInputChange}>
+                    </lightning-input>
+
+                    <lightning-input
+                        class="slds-m-top_medium"
+                        type="date"
+                        label="Date de fin du voyage"
+                        name="endDate"
+                        value={endDate}
+                        onchange={handleInputChange}>
+                    </lightning-input>
+
+                    <lightning-input
+                        class="slds-m-top_medium"
+                        type="number"
+                        label="Nombre de participants"
+                        name="numberOfParticipants"
+                        value={numberOfParticipants}
+                        min="1"
+                        step="1"
+                        onchange={handleInputChange}>
+                    </lightning-input>
+
                 </div>
 
 

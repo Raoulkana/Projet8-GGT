@@ -81,7 +81,11 @@ static void testCreateOpportunity() {
             acc.Id,
             'Voyage Londres',
             'Prospecting',
-            String.valueOf(newCloseDate)
+            String.valueOf(newCloseDate),
+            null,
+            null,
+            null,
+            null
         );
 
     Test.stopTest();
@@ -148,7 +152,11 @@ static void testUpdateOpportunity() {
             originalOpp.Id,
             'Voyage Rome Modifié',
             'Qualification',
-            String.valueOf(newCloseDate)
+            String.valueOf(newCloseDate),
+            null,
+            null,
+            null,
+            null
         );
 
     Test.stopTest();
@@ -388,7 +396,11 @@ static void testCreateWithoutAccount() {
             null,
             'Voyage Test',
             'Prospecting',
-            String.valueOf(Date.today().addDays(30))
+            String.valueOf(Date.today().addDays(30)),
+            null,
+            null,
+            null,
+            null
         );
 
     } catch (AuraHandledException e) {
@@ -425,7 +437,11 @@ static void testCreateWithoutName() {
             acc.Id,
             null,
             'Prospecting',
-            String.valueOf(Date.today().addDays(30))
+            String.valueOf(Date.today().addDays(30)),
+            null,
+            null,
+            null,
+            null
         );
 
     } catch (AuraHandledException e) {
@@ -462,7 +478,11 @@ static void testCreateWithoutStage() {
             acc.Id,
             'Voyage Test',
             null,
-            String.valueOf(Date.today().addDays(30))
+            String.valueOf(Date.today().addDays(30)),
+            null,
+            null,
+            null,
+            null
         );
 
     } catch (AuraHandledException e) {
@@ -499,7 +519,11 @@ static void testCreateWithInvalidDate() {
             acc.Id,
             'Voyage Test',
             'Prospecting',
-            'DateInvalide'
+            'DateInvalide',
+            null,
+            null,
+            null,
+            null
         );
 
     } catch (AuraHandledException e) {
@@ -534,7 +558,11 @@ static void testUpdateWithoutId() {
             null,
             'Voyage Test',
             'Prospecting',
-            String.valueOf(Date.today().addDays(30))
+            String.valueOf(Date.today().addDays(30)),
+            null,
+            null,
+            null,
+            null
         );
 
     } catch (AuraHandledException e) {
@@ -653,7 +681,11 @@ static void testUpdateWithoutName() {
             opp.Id,
             null,
             'Prospecting',
-            String.valueOf(Date.today().addDays(30))
+            String.valueOf(Date.today().addDays(30)),
+            null,
+            null,
+            null,
+            null
         );
 
     } catch (AuraHandledException e) {
@@ -690,7 +722,11 @@ static void testUpdateWithInvalidDate() {
             opp.Id,
             'Voyage Modifié',
             'Prospecting',
-            'InvalidDate'
+            'InvalidDate',
+            null,
+            null,
+            null,
+            null
         );
 
     } catch (AuraHandledException e) {
@@ -704,6 +740,113 @@ static void testUpdateWithInvalidDate() {
         true,
         exceptionThrown,
         'Updating with an invalid date must be rejected.'
+    );
+}
+
+
+// ==========================================
+// TEST CREATE WITH TRIP INFORMATION
+// ==========================================
+
+@IsTest
+static void testCreateWithTripInformation() {
+
+    Account acc = getTestAccount();
+
+    Test.startTest();
+
+    Opportunity created =
+        OpportunityManager.createOpportunity(
+            acc.Id,
+            'Voyage Madrid',
+            'Prospecting',
+            String.valueOf(Date.today().addDays(30)),
+            'Espagne',
+            String.valueOf(Date.today().addDays(40)),
+            String.valueOf(Date.today().addDays(45)),
+            12
+        );
+
+    Test.stopTest();
+
+    System.assertEquals('Espagne', created.Destination__c);
+    System.assertEquals(Date.today().addDays(40), created.StartDate__c);
+    System.assertEquals(Date.today().addDays(45), created.EndDate__c);
+    System.assertEquals(12, created.NumberOfParticipant__c);
+}
+
+
+// ==========================================
+// TEST CREATE WITH INVALID TRIP DATES
+// ==========================================
+
+@IsTest
+static void testCreateWithEndBeforeStart() {
+
+    Account acc = getTestAccount();
+
+    Boolean exceptionThrown = false;
+
+    try {
+
+        OpportunityManager.createOpportunity(
+            acc.Id,
+            'Voyage Invalide',
+            'Prospecting',
+            String.valueOf(Date.today().addDays(30)),
+            'Italie',
+            String.valueOf(Date.today().addDays(45)),
+            String.valueOf(Date.today().addDays(40)),
+            10
+        );
+
+    } catch (AuraHandledException e) {
+
+        exceptionThrown = true;
+    }
+
+    System.assertEquals(
+        true,
+        exceptionThrown,
+        'An end date before the start date must be rejected.'
+    );
+}
+
+
+// ==========================================
+// TEST CLOSED WON WITHOUT TRIP INFORMATION
+// (règle de validation TripInfo_Required_When_Won)
+// ==========================================
+
+@IsTest
+static void testClosedWonWithoutTripInformation() {
+
+    Opportunity opp = getTestOpportunity();
+
+    Boolean exceptionThrown = false;
+
+    try {
+
+        OpportunityManager.updateOpportunity(
+            opp.Id,
+            opp.Name,
+            'Closed Won',
+            String.valueOf(opp.CloseDate),
+            null,
+            null,
+            null,
+            null
+        );
+
+    } catch (AuraHandledException e) {
+
+        exceptionThrown = true;
+    }
+
+    System.assertEquals(
+        true,
+        exceptionThrown,
+        'Closed Won without trip information must be rejected.'
     );
 }
 

@@ -17,12 +17,13 @@
             </lightning-record-picker>
 
 
-            <!-- NOM -->
+            <!-- DESTINATION -->
             <lightning-input
                 class="slds-m-top_small"
-                label="Nom du voyage"
-                value={tripName}
-                onchange={handleNameChange}
+                label="Destination"
+                name="destination"
+                value={destination}
+                onchange={handleInputChange}
                 required>
             </lightning-input>
 
@@ -32,8 +33,9 @@
                 class="slds-m-top_small"
                 type="date"
                 label="Date de début"
+                name="startDate"
                 value={startDate}
-                onchange={handleStartDateChange}
+                onchange={handleInputChange}
                 required>
             </lightning-input>
 
@@ -43,32 +45,39 @@
                 class="slds-m-top_small"
                 type="date"
                 label="Date de fin"
+                name="endDate"
                 value={endDate}
-                onchange={handleEndDateChange}
+                onchange={handleInputChange}
                 required>
             </lightning-input>
 
 
-            <!-- REDUCTION -->
+            <!-- NOMBRE DE PARTICIPANTS -->
             <lightning-input
                 class="slds-m-top_small"
                 type="number"
-                label="Pourcentage de réduction"
-                value={discountPercent}
-                min="0"
-                max="100"
-                onchange={handleDiscountChange}
+                label="Nombre de participants"
+                name="numberOfParticipants"
+                value={numberOfParticipants}
+                min="1"
+                step="1"
+                onchange={handleInputChange}
                 required>
             </lightning-input>
 
 
-            <!-- DESCRIPTION -->
-            <lightning-textarea
+            <!-- COUT TOTAL -->
+            <lightning-input
                 class="slds-m-top_small"
-                label="Description"
-                value={description}
-                onchange={handleDescriptionChange}>
-            </lightning-textarea>
+                type="number"
+                label="Coût total"
+                name="totalCost"
+                value={totalCost}
+                min="0"
+                step="0.01"
+                formatter="currency"
+                onchange={handleInputChange}>
+            </lightning-input>
 
 
             <!-- BOUTONS -->
@@ -96,7 +105,7 @@
             <template if:true={isLoading}>
                 <div class="slds-m-top_medium">
                     <lightning-spinner
-                        alternative-text="Création du voyage..."
+                        alternative-text="Traitement en cours..."
                         size="small">
                     </lightning-spinner>
                 </div>

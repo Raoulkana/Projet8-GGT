@@ -13,12 +13,13 @@ global Iterable<Trip__c> start(Database.BatchableContext bc) {
 
     return [
         SELECT Id,
-               Start_Date__c,
-               End_Date__c,
+               StartDate__c,
+               EndDate__c,
                Status__c
         FROM Trip__c
-        WHERE Start_Date__c != NULL
-        AND End_Date__c != NULL
+        WHERE StartDate__c != NULL
+        AND EndDate__c != NULL
+        WITH USER_MODE
     ];
 }
 
@@ -41,11 +42,11 @@ global void execute(
 
         String newStatus;
 
-        if (todayDate < trip.Start_Date__c) {
+        if (todayDate < trip.StartDate__c) {
 
             newStatus = STATUS_UPCOMING;
 
-        } else if (todayDate <= trip.End_Date__c) {
+        } else if (todayDate <= trip.EndDate__c) {
 
             newStatus = STATUS_IN_PROGRESS;
 
@@ -67,7 +68,7 @@ global void execute(
     if (!tripsToUpdate.isEmpty()) {
 
         Database.SaveResult[] results =
-            Database.update(tripsToUpdate, false);
+            Database.update(tripsToUpdate, false, AccessLevel.USER_MODE);
 
         for (Database.SaveResult result : results) {
 

@@ -167,4 +167,13 @@ private class GlobalSearchManagerTest {
             System.assert(true);
         }
     }
+
+    // Test de l'échappement des caractères réservés SOSL
+    @isTest
+    static void testEscapeSosl() {
+
+        System.assertEquals('Paris', GlobalSearchManager.escapeSosl('Paris'));
+        System.assertEquals('a\\*b', GlobalSearchManager.escapeSosl('a*b'));
+        System.assertEquals('o\\\'brien', GlobalSearchManager.escapeSosl('o\'brien'));
+    }
 }

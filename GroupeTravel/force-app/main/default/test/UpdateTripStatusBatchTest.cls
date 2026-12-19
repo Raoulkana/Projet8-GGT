@@ -9,8 +9,8 @@ private static Trip__c createTrip(
 ) {
     Trip__c trip = new Trip__c();
 
-    trip.Start_Date__c = startDate;
-    trip.End_Date__c = endDate;
+    trip.StartDate__c = startDate;
+    trip.EndDate__c = endDate;
     trip.Status__c = status;
     trip.Destination__c = destination;
     trip.NumberOfParticipant__c = 10;

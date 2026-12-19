@@ -1,7 +1,7 @@
 public with sharing class GlobalSearchManager {
 
     /**
-     * Recherche globale dans les objets Account et Trip__c.
+     * Recherche globale dans les objets Account et Trip__c (SOSL en USER_MODE).
      *
      * @param keyword Mot-clé recherché
      * @return Liste des enregistrements trouvés
@@ -32,31 +32,20 @@ public with sharing class GlobalSearchManager {
             );
         }
 
-        // 4. Préparation du terme de recherche
-        String searchTerm = '*' + cleanedKeyword + '*';
+        // 4. Préparation du terme de recherche (caractères spéciaux SOSL échappés)
+        String searchTerm = '*' + escapeSosl(cleanedKeyword) + '*';
 
-        // 5. Recherche SOSL
+        // 5. Recherche SOSL dynamique exécutée en USER_MODE
+        //    (droits CRUD et FLS de l'utilisateur respectés)
+        String searchQuery =
+            'FIND \'' + searchTerm + '\' IN ALL FIELDS RETURNING ' +
+            'Account(Id, Name, Phone ORDER BY Name LIMIT 50), ' +
+            'Trip__c(Id, Name, Destination__c, Status__c, StartDate__c, ' +
+            'EndDate__c ORDER BY Name LIMIT 50)';
+
         try {
 
-            List<List<SObject>> searchResults = [
-                FIND :searchTerm IN ALL FIELDS
-                RETURNING
-                    Account(
-                        Id,
-                        Name,
-                        Phone
-                        ORDER BY Name
-                        LIMIT 50
-                    ),
-                    Trip__c(
-                        Id,
-                        Name
-                        ORDER BY Name
-                        LIMIT 50
-                    )
-            ];
-
-            return searchResults;
+            return Search.query(searchQuery, AccessLevel.USER_MODE);
 
         } catch (Exception e) {
 
@@ -65,5 +54,25 @@ public with sharing class GlobalSearchManager {
                 + e.getMessage()
             );
         }
+    }
+
+    // Échappe les caractères réservés SOSL pour éviter toute injection
+    @TestVisible
+    private static String escapeSosl(String value) {
+
+        String result = '';
+
+        for (Integer i = 0; i < value.length(); i++) {
+
+            String c = value.substring(i, i + 1);
+
+            if ('\\?&|!{}[]()^~*:"\'+-'.contains(c)) {
+                result += '\\' + c;
+            } else {
+                result += c;
+            }
+        }
+
+        return result;
     }
 }

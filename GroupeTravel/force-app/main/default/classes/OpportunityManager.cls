@@ -1,6 +1,9 @@
 public with sharing class OpportunityManager {
 // ==========================================
 // CREATE OPPORTUNITY
+// Les informations du voyage (destination, dates, participants) sont
+// facultatives à la création mais exigées par la règle de validation
+// TripInfo_Required_When_Won au passage à Closed Won.
 // ==========================================
 
 @AuraEnabled
@@ -8,7 +11,11 @@ public static Opportunity createOpportunity(
     Id accountId,
     String opportunityName,
     String stageName,
-    String closeDate
+    String closeDate,
+    String destination,
+    String startDate,
+    String endDate,
+    Integer numberOfParticipants
 ) {
 
     validateOpportunityInputs(
@@ -18,18 +25,27 @@ public static Opportunity createOpportunity(
         closeDate
     );
 
+    Date parsedStart = parseOptionalDate(startDate);
+    Date parsedEnd = parseOptionalDate(endDate);
+    validateTripInfo(parsedStart, parsedEnd, numberOfParticipants);
+
     Opportunity opp = new Opportunity(
         AccountId = accountId,
         Name = opportunityName.trim(),
         StageName = stageName,
         CloseDate = parseDate(closeDate),
+        Destination__c = destination,
+        StartDate__c = parsedStart,
+        EndDate__c = parsedEnd,
+        NumberOfParticipant__c = numberOfParticipants,
         Discount_Percent__c = 0
     );
 
-    Database.insert(
-        opp,
-        AccessLevel.USER_MODE
-    );
+    try {
+        Database.insert(opp, AccessLevel.USER_MODE);
+    } catch (DmlException e) {
+        throwException(e.getDmlMessage(0));
+    }
 
     return getOpportunityById(opp.Id);
 }
@@ -44,7 +60,11 @@ public static Opportunity updateOpportunity(
     Id opportunityId,
     String opportunityName,
     String stageName,
-    String closeDate
+    String closeDate,
+    String destination,
+    String startDate,
+    String endDate,
+    Integer numberOfParticipants
 ) {
 
     if (opportunityId == null) {
@@ -57,16 +77,25 @@ public static Opportunity updateOpportunity(
         closeDate
     );
 
+    Date parsedStart = parseOptionalDate(startDate);
+    Date parsedEnd = parseOptionalDate(endDate);
+    validateTripInfo(parsedStart, parsedEnd, numberOfParticipants);
+
     Opportunity opp = getOpportunityById(opportunityId);
 
     opp.Name = opportunityName.trim();
     opp.StageName = stageName;
     opp.CloseDate = parseDate(closeDate);
+    opp.Destination__c = destination;
+    opp.StartDate__c = parsedStart;
+    opp.EndDate__c = parsedEnd;
+    opp.NumberOfParticipant__c = numberOfParticipants;
 
-    Database.update(
-        opp,
-        AccessLevel.USER_MODE
-    );
+    try {
+        Database.update(opp, AccessLevel.USER_MODE);
+    } catch (DmlException e) {
+        throwException(e.getDmlMessage(0));
+    }
 
     return getOpportunityById(opp.Id);
 }
@@ -117,6 +146,10 @@ public static Opportunity getOpportunityById(
                CloseDate,
                Amount,
                Discount_Percent__c,
+               Destination__c,
+               StartDate__c,
+               EndDate__c,
+               NumberOfParticipant__c,
                OwnerId,
                Owner.Name,
                CreatedById,
@@ -167,6 +200,10 @@ public static List<Opportunity> getOpportunitiesById(
                CloseDate,
                Amount,
                Discount_Percent__c,
+               Destination__c,
+               StartDate__c,
+               EndDate__c,
+               NumberOfParticipant__c,
                OwnerId,
                Owner.Name,
                CreatedById,
@@ -203,6 +240,10 @@ public static List<Opportunity> getMyOpportunities() {
                CloseDate,
                Amount,
                Discount_Percent__c,
+               Destination__c,
+               StartDate__c,
+               EndDate__c,
+               NumberOfParticipant__c,
                OwnerId,
                Owner.Name,
                CreatedById,
@@ -269,6 +310,40 @@ private static void validateOpportunityFields(
     }
 
     parseDate(closeDate);
+}
+
+
+// ==========================================
+// TRIP INFO VALIDATION (dates et participants)
+// ==========================================
+
+private static void validateTripInfo(
+    Date startDate,
+    Date endDate,
+    Integer numberOfParticipants
+) {
+
+    if (startDate != null && endDate != null && endDate <= startDate) {
+        throwException('End Date must be after Start Date');
+    }
+
+    if (numberOfParticipants != null && numberOfParticipants <= 0) {
+        throwException('Number of participants must be greater than 0');
+    }
+}
+
+
+// ==========================================
+// OPTIONAL DATE PARSER
+// ==========================================
+
+private static Date parseOptionalDate(String dateValue) {
+
+    if (String.isBlank(dateValue)) {
+        return null;
+    }
+
+    return parseDate(dateValue);
 }
 
 

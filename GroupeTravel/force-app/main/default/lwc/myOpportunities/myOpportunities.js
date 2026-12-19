@@ -53,6 +53,14 @@ export default class MyOpportunities extends LightningElement {
 
     closeDate = '';
 
+    destination = '';
+
+    startDate = '';
+
+    endDate = '';
+
+    numberOfParticipants;
+
     stageOptions = [];
 
     defaultRecordTypeId;
@@ -85,6 +93,30 @@ export default class MyOpportunities extends LightningElement {
             label: 'Date de clôture',
             fieldName: 'CloseDate',
             type: 'date-local'
+        },
+
+        {
+            label: 'Destination',
+            fieldName: 'Destination__c',
+            type: 'text'
+        },
+
+        {
+            label: 'Début du voyage',
+            fieldName: 'StartDate__c',
+            type: 'date-local'
+        },
+
+        {
+            label: 'Fin du voyage',
+            fieldName: 'EndDate__c',
+            type: 'date-local'
+        },
+
+        {
+            label: 'Participants',
+            fieldName: 'NumberOfParticipant__c',
+            type: 'number'
         },
 
         {
@@ -240,6 +272,18 @@ export default class MyOpportunities extends LightningElement {
     }
 
 
+    // Nombre de participants envoyé à Apex (null si non renseigné)
+    get participantsValue() {
+
+        return this.numberOfParticipants === null ||
+            this.numberOfParticipants === undefined ||
+            this.numberOfParticipants === ''
+            ? null
+            : Number(this.numberOfParticipants);
+
+    }
+
+
     get modalTitle() {
 
         return this.isEditMode
@@ -290,6 +334,14 @@ export default class MyOpportunities extends LightningElement {
         this.stageName = '';
 
         this.closeDate = '';
+
+        this.destination = '';
+
+        this.startDate = '';
+
+        this.endDate = '';
+
+        this.numberOfParticipants = null;
 
         this.selectedOpportunityId = null;
 
@@ -380,6 +432,14 @@ export default class MyOpportunities extends LightningElement {
 
                     closeDate: this.closeDate
 
+                    destination: this.destination,
+
+                    startDate: this.startDate,
+
+                    endDate: this.endDate,
+
+                    numberOfParticipants: this.participantsValue
+
                 });
 
                 this.showToast(
@@ -399,6 +459,14 @@ export default class MyOpportunities extends LightningElement {
                     stageName: this.stageName,
 
                     closeDate: this.closeDate
+
+                    destination: this.destination,
+
+                    startDate: this.startDate,
+
+                    endDate: this.endDate,
+
+                    numberOfParticipants: this.participantsValue
 
                 });
 
@@ -475,6 +543,14 @@ export default class MyOpportunities extends LightningElement {
         this.stageName = row.StageName;
 
         this.closeDate = row.CloseDate;
+
+        this.destination = row.Destination__c || '';
+
+        this.startDate = row.StartDate__c || '';
+
+        this.endDate = row.EndDate__c || '';
+
+        this.numberOfParticipants = row.NumberOfParticipant__c;
 
         this.showModal = true;
 

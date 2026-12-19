@@ -23,6 +23,7 @@ global with sharing class CancelTripsBatch
               AND StartDate__c <= :latestStartDate
               AND NumberOfParticipant__c < :MIN_PARTICIPANTS
               AND Status__c = :STATUS_PENDING
+            WITH USER_MODE
         ]);
     }
 
@@ -44,7 +45,7 @@ global with sharing class CancelTripsBatch
         if (!tripsToUpdate.isEmpty()) {
 
             Database.SaveResult[] results =
-                Database.update(tripsToUpdate, false);
+                Database.update(tripsToUpdate, false, AccessLevel.USER_MODE);
 
             for (Database.SaveResult result : results) {
 
