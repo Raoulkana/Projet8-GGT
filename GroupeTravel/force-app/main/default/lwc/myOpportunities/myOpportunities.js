@@ -430,7 +430,7 @@ export default class MyOpportunities extends LightningElement {
 
                     stageName: this.stageName,
 
-                    closeDate: this.closeDate
+                    closeDate: this.closeDate,
 
                     destination: this.destination,
 
@@ -458,7 +458,7 @@ export default class MyOpportunities extends LightningElement {
 
                     stageName: this.stageName,
 
-                    closeDate: this.closeDate
+                    closeDate: this.closeDate,
 
                     destination: this.destination,
 
